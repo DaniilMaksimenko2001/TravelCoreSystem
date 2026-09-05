@@ -427,3 +427,50 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+
+# -------------------------
+# Python
+# -------------------------
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.pdb
+*.egg-info/
+*.egg
+# -------------------------
+# Virtual environments
+# -------------------------
+venv/
+env/
+.venv/
+
+# -------------------------
+# FastAPI / Uvicorn
+# -------------------------
+*.pid
+
+# -------------------------
+# SQLAlchemy / DB
+# -------------------------
+instance/
+*.sqlite
+*.db
+
+# -------------------------
+# Alembic
+# -------------------------
+alembic/versions/__pycache__/
+alembic/versions/*.pyc
+
+# -------------------------
+# Logs
+# -------------------------
+logs/
+*.log
+
+# -------------------------
+# Environment variables
+# -------------------------
+.env
+.env.*
