@@ -20,10 +20,14 @@ http://127.0.0.1:8000/redoc — ReDoc
 http://127.0.0.1:8000/openapi.json — «сырая» спецификация OpenAPI
 
 Пример консольного запроса:
-Invoke-WebRequest -Uri "http://127.0.0.1:8000/api/v1/users" -Method POST -Headers @{ "Content-Type" = "application/json" } -Body { "name": "Danii", "email": "danii@example.com" }
+Invoke-RestMethod -Uri "http://127.0.0.1:8000/users" -Method POST -Headers @{ "Content-Type" = "application/json"; "accept" = "application/json" } -Body '{ "username": "Daniil" }'
+
 
 Очистка кэша:
 Get-ChildItem -Recurse -Filter "__pycache__" | Remove-Item -Recurse -Force
+
+Создание базы:
+python -m app.utils.create_database
 
 Alembic:
 alembic init alembic

@@ -1,12 +1,15 @@
-from sqlalchemy.orm import Session
-from app.repositories.user_repository import UserRepository
+from starlette.concurrency import run_in_threadpool
+from app.repositories.user_repository import (
+    create_user,
+    get_users,
+    delete_user
+)
 
-class UserService:
-    def __init__(self, db: Session):
-        self.repo = UserRepository(db)
+async def add_user_service(username: str):
+    return await run_in_threadpool(create_user, username)
 
-    def create_user(self, user_data):
-        return self.repo.create(user_data)
+async def list_users_service():
+    return await run_in_threadpool(get_users)
 
-    def get_users(self):
-        return self.repo.get_all()
+async def delete_user_service(user_id: int):
+    return await run_in_threadpool(delete_user, user_id)

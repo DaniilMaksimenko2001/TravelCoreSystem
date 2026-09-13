@@ -1,9 +1,8 @@
-from fastapi import FastAPI, Depends
-from app.db.database import SessionLocal, get_db
-from app.models.models import User
-from app.db.database import Base, engine
-from app.api import router as api_router
+from fastapi import FastAPI
+from app.api.user import router as user_router
+from app.db.database import engine
+from app.db.tables import Base
 
 app = FastAPI()
-app.include_router(api_router, prefix="/api/v1")
-# Base.metadata.create_all(bind=engine)
+Base.metadata.create_all(bind=engine)
+app.include_router(user_router)
