@@ -1,6 +1,6 @@
 # TravelCore
-Стек: FAST API + SQL Alchemy
-База данных: MS SQL Server
+Стек: FAST API,Pydantic,Starlette,SQL Alchemy
+База данных: MS SQL Server (pyodbc)
 
 Установка виртуального окружения:
 python -m venv venv
@@ -21,7 +21,6 @@ http://127.0.0.1:8000/openapi.json — «сырая» спецификация O
 
 Пример консольного запроса:
 Invoke-RestMethod -Uri "http://127.0.0.1:8000/users" -Method POST -Headers @{ "Content-Type" = "application/json"; "accept" = "application/json" } -Body '{ "username": "Daniil" }'
-
 
 Очистка кэша:
 Get-ChildItem -Recurse -Filter "__pycache__" | Remove-Item -Recurse -Force
