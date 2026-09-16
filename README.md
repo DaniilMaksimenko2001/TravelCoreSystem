@@ -12,6 +12,7 @@ pip freeze > requirements.txt
 
 Запуск:
 fastapi dev --entrypoint app.main:app
+uv run fastapi dev
 uvicorn app.main:app --reload
 
 Документация:
