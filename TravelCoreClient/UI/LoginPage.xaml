@@ -1,0 +1,26 @@
+﻿<Page x:Class="TravelCoreClient.LoginPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+      xmlns:local="clr-namespace:TravelCoreClient"
+      mc:Ignorable="d" 
+      d:DesignHeight="700" d:DesignWidth="1100"
+      Title="LoginPage">
+    <Grid Background="#F5F6F8">
+        <Grid VerticalAlignment="Center" HorizontalAlignment="Center">
+            <Border Background="White" Padding="40" CornerRadius="12" Width="420" Height="480">
+                <StackPanel>
+                    <TextBlock Text="TravelCore" FontSize="32" FontWeight="Bold" Foreground="#2D2F33" HorizontalAlignment="Center" Margin="0 0 0 20"/>
+                    <TextBlock Text="Вход в систему" FontSize="20" FontWeight="SemiBold" Foreground="#3A3C40" HorizontalAlignment="Center" Margin="0 0 0 30"/>
+                    <TextBlock Text="Логин" FontSize="14" Foreground="#5A5C60" Margin="0 0 0 5"/>
+                    <TextBox x:Name="LoginBox" Height="40" FontSize="16" Background="#F0F1F3" BorderThickness="0" Padding="10" Margin="0 0 0 20"/>
+                    <TextBlock Text="Пароль" FontSize="14" Foreground="#5A5C60" Margin="0 0 0 5"/>
+                    <PasswordBox x:Name="PasswordBox" Height="40" FontSize="16" Background="#F0F1F3" BorderThickness="0" Padding="10" Margin="0 0 0 30"/>
+                    <Button Content="Войти" Height="45" Background="#4A6CF7" Foreground="White" FontSize="16" FontWeight="SemiBold" BorderThickness="0" Cursor="Hand" Click="Enter"/>
+                    <TextBlock x:Name="InfoBlock" Text="" Foreground="#4A6CF7" FontSize="14" HorizontalAlignment="Center" Margin="0 20 0 0" Cursor="Hand"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Page>
