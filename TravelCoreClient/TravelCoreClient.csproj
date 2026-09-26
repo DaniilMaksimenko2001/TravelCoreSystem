@@ -17,8 +17,21 @@
 		<Page Include="UI\LoginPage.xaml" />
 		<Page Include="UI\MainPage.xaml" />
 		<Page Include="UI\ClientsPage.xaml" />
+		<Page Include="UI\CountriesPage.xaml" />
+		<Page Include="UI\NavigationMenu.xaml" />
 	</ItemGroup>
 	<!--
+	<ItemGroup>
+	  <None Update="UI\NavigationMenu.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </None>
+	</ItemGroup>
+
+	<ItemGroup>
+	  <None Update="UI\CountriesPage.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </None>
+	</ItemGroup>
 	<ItemGroup>
 	  <None Update="UI\ClientsPage.xaml">
 	    <Generator>MSBuild:Compile</Generator>

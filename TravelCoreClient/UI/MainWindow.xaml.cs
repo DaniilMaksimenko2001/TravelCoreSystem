@@ -11,15 +11,20 @@ using System.Windows.Shapes;
 
 namespace TravelCoreClient
 {
-    /// <summary>
-    /// Interaction logic for MainWindow.xaml
-    /// </summary>
     public partial class MainWindow : Window
     {
         public MainWindow()
         {
             InitializeComponent();
+
+            NavigationMenu.Visibility = Visibility.Collapsed;
             MainFrame.Navigate(new LoginPage());
+        }
+
+        public void ShowMainInterface()
+        {
+            NavigationMenu.Visibility = Visibility.Visible;
+            MainFrame.Navigate(new MainPage());
         }
     }
 }

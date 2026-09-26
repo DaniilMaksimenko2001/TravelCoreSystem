@@ -13,15 +13,13 @@ using System.Windows.Shapes;
 
 namespace TravelCoreClient
 {
-    /// <summary>
-    /// Interaction logic for LoginPage.xaml
-    /// </summary>
     public partial class LoginPage : Page
     {
         public LoginPage()
         {
             InitializeComponent();
         }
+
         private void Enter(object sender, RoutedEventArgs e)
         {
             string login = LoginBox.Text;
@@ -33,7 +31,9 @@ namespace TravelCoreClient
                 InfoBlock.Foreground = Brushes.Red;
                 return;
             }
-            NavigationService.Navigate(new MainPage());
+
+            MainWindow mainWindow = (MainWindow)Application.Current.MainWindow;
+            mainWindow.ShowMainInterface();
         }
     }
 }

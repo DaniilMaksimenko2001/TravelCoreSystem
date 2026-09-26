@@ -24,10 +24,5 @@ namespace TravelCoreClient
             InitializeComponent();
             
         }
-
-        private void OpenClientsPage(object sender, RoutedEventArgs e)
-        {
-            NavigationService.Navigate(new ClientsPage());
-        }
     }
 }
