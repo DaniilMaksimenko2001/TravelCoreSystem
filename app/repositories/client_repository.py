@@ -2,9 +2,9 @@ from sqlalchemy import select
 from app.db.database import SessionLocal
 from app.models.client_model import Client
 
-def create_client(clientname: str):
+def create_client(name: str, surname: str, email: str, phone: str, passport: str):
     with SessionLocal() as session:
-        client = Client(clientname=clientname)
+        client = Client(name=name, surname=surname, email=email, phone=phone, passport=passport)
         session.add(client)
         session.commit()
         session.refresh(client)

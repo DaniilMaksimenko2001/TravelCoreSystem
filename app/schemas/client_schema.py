@@ -1,8 +1,16 @@
 from pydantic import BaseModel
 
 class ClientCreate(BaseModel):
-    clientname: str
+    name: str
+    surname: str
+    email: str
+    phone: str
+    passport: str
 
 class ClientRead(BaseModel):
     id: int
-    clientname: str
+    name: str
+    surname: str
+    email: str
+    phone: str
+    passport: str
