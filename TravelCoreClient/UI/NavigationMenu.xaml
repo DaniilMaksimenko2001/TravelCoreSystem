@@ -29,31 +29,25 @@
 
                 <MenuItem Header="Главная" Foreground="White" FontSize="14" Click="OpenMainPage"/>
 
-                <MenuItem Header="Страны" Foreground="White" FontSize="14" Click="OpenCountriesPage"/>
+                <MenuItem x:Name="CountriesMenuItem" Header="Страны" Foreground="White" FontSize="14" Click="OpenCountriesPage"/>
 
                 <MenuItem Header="Клиенты" Foreground="White" FontSize="14" Click="OpenClientsPage"/>
 
-                <MenuItem Header="Туры" Foreground="White" FontSize="14">
-                    <MenuItem Header="Все туры"/>
-                    <MenuItem Header="Добавить тур"/>
-                </MenuItem>
+                <MenuItem Header="Туры" Foreground="White" Background="#20242A" FontSize="14"/>
 
-                <MenuItem Header="Бронирования" Foreground="White" FontSize="14">
-                    <MenuItem Header="Все бронирования"/>
-                    <MenuItem Header="Добавить бронирование"/>
-                </MenuItem>
+                <MenuItem Header="Бронирования" Foreground="White" FontSize="14"/>
 
-                <MenuItem Header="Оплаты" Foreground="White" FontSize="14"/>
+                <MenuItem x:Name="PaymentsMenuItem" Header="Оплаты" Foreground="White" FontSize="14"/>
 
             </Menu>
 
             <!-- Пользователь -->
             <Menu Grid.Column="2" Background="Transparent" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,15,0">
 
-                <MenuItem Header="Менеджер" Foreground="White" FontSize="14">
+                <MenuItem x:Name="UserMenuItem" Header="Менеджер" Foreground="White" FontSize="14">
                     <MenuItem Header="Профиль"/>
                     <Separator/>
-                    <MenuItem Header="Выйти"/>
+                    <MenuItem Header="Выйти" Click="Logout_Click"/>
                 </MenuItem>
 
             </Menu>

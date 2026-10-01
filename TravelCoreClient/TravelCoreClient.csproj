@@ -13,6 +13,7 @@
 	<!--Прописываем пути вручную-->
 	<ItemGroup>
 		<ApplicationDefinition Include="App.xaml" />
+		<PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
 		<Page Include="UI\MainWindow.xaml" />
 		<Page Include="UI\LoginPage.xaml" />
 		<Page Include="UI\MainPage.xaml" />

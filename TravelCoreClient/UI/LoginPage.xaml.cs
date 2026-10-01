@@ -10,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
+using TravelCoreClient.ViewModels;
 
 namespace TravelCoreClient
 {
@@ -18,22 +19,12 @@ namespace TravelCoreClient
         public LoginPage()
         {
             InitializeComponent();
-        }
 
-        private void Enter(object sender, RoutedEventArgs e)
-        {
-            string login = LoginBox.Text;
-            string password = PasswordBox.Password;
+            var vm = new LoginViewModel();
+            DataContext = vm;
 
-            if (string.IsNullOrWhiteSpace(login) || string.IsNullOrWhiteSpace(password))
-            {
-                InfoBlock.Text = "Неверный логин или пароль";
-                InfoBlock.Foreground = Brushes.Red;
-                return;
-            }
-
-            MainWindow mainWindow = (MainWindow)Application.Current.MainWindow;
-            mainWindow.ShowMainInterface();
+            // PasswordBox нельзя забиндить, поэтому передаём пароль вручную
+            PasswordBox.PasswordChanged += (_, _) => vm.Password = PasswordBox.Password;
         }
     }
 }

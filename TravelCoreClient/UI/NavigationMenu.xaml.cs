@@ -10,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
+using TravelCoreClient.Services;
 
 namespace TravelCoreClient
 {
@@ -37,5 +38,19 @@ namespace TravelCoreClient
             MainWindow mainWindow = (MainWindow)Application.Current.MainWindow;
             mainWindow.MainFrame.Navigate(new MainPage());
         }
+        public void ApplyRole()
+        {
+            UserMenuItem.Header = Session.Username ?? "Пользователь";
+            UserMenuItem.ToolTip = Session.Role;
+
+            // роли подставьте те, что реально лежат в JWT на backend
+            CountriesMenuItem.Visibility = Session.IsInRole("admin")
+                ? Visibility.Visible : Visibility.Collapsed;
+
+            PaymentsMenuItem.Visibility = Session.IsInRole("admin", "accountant")
+                ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void Logout_Click(object sender, RoutedEventArgs e) => AuthService.Logout();
     }
 }

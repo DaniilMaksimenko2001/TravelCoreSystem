@@ -8,6 +8,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
+using TravelCoreClient.Services;
 
 namespace TravelCoreClient
 {
@@ -17,14 +18,33 @@ namespace TravelCoreClient
         {
             InitializeComponent();
 
-            NavigationMenu.Visibility = Visibility.Collapsed;
-            MainFrame.Navigate(new LoginPage());
+            Session.Changed += OnSessionChanged;
+            Closed += (_, _) => Session.Changed -= OnSessionChanged;
+
+            OnSessionChanged();   // при запуске покажет LoginPage
+        }
+
+        private void OnSessionChanged()
+        {
+            // Changed может прийти из фонового потока (401 в HttpClient)
+            Dispatcher.Invoke(() =>
+            {
+                if (Session.IsAuthenticated) ShowMainInterface();
+                else ShowLogin();
+            });
         }
 
         public void ShowMainInterface()
         {
+            NavigationMenu.ApplyRole();
             NavigationMenu.Visibility = Visibility.Visible;
             MainFrame.Navigate(new MainPage());
+        }
+
+        public void ShowLogin()
+        {
+            NavigationMenu.Visibility = Visibility.Collapsed;
+            MainFrame.Navigate(new LoginPage());
         }
     }
 }

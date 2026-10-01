@@ -13,12 +13,20 @@
                 <StackPanel>
                     <TextBlock Text="TravelCore" FontSize="32" FontWeight="Bold" Foreground="#2D2F33" HorizontalAlignment="Center" Margin="0 0 0 20"/>
                     <TextBlock Text="Вход в систему" FontSize="20" FontWeight="SemiBold" Foreground="#3A3C40" HorizontalAlignment="Center" Margin="0 0 0 30"/>
+
                     <TextBlock Text="Логин" FontSize="14" Foreground="#5A5C60" Margin="0 0 0 5"/>
-                    <TextBox x:Name="LoginBox" Height="40" FontSize="16" Background="#F0F1F3" BorderThickness="0" Padding="10" Margin="0 0 0 20"/>
+                    <TextBox x:Name="LoginBox" Height="40" FontSize="16" Background="#F0F1F3" BorderThickness="0" Padding="10" Margin="0 0 0 20"
+                             Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}"/>
+
                     <TextBlock Text="Пароль" FontSize="14" Foreground="#5A5C60" Margin="0 0 0 5"/>
                     <PasswordBox x:Name="PasswordBox" Height="40" FontSize="16" Background="#F0F1F3" BorderThickness="0" Padding="10" Margin="0 0 0 30"/>
-                    <Button Content="Войти" Height="45" Background="#4A6CF7" Foreground="White" FontSize="16" FontWeight="SemiBold" BorderThickness="0" Cursor="Hand" Click="Enter"/>
-                    <TextBlock x:Name="InfoBlock" Text="" Foreground="#4A6CF7" FontSize="14" HorizontalAlignment="Center" Margin="0 20 0 0" Cursor="Hand"/>
+
+                    <Button Content="Войти" Height="45" Background="#4A6CF7" Foreground="White" FontSize="16" FontWeight="SemiBold" BorderThickness="0" Cursor="Hand"
+                            IsDefault="True"
+                            Command="{Binding LoginCommand}"/>
+
+                    <TextBlock x:Name="InfoBlock" Foreground="#D93025" FontSize="14" HorizontalAlignment="Center" TextWrapping="Wrap" Margin="0 20 0 0"
+                               Text="{Binding ErrorMessage}"/>
                 </StackPanel>
             </Border>
         </Grid>
