@@ -35,29 +35,72 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,15">
+                    <!-- Панель действий и поиск -->
+                    <DockPanel Grid.Row="0" Margin="0,0,0,15">
 
-                        <Button Content="Добавить" Width="100" Height="35" Margin="0,0,10,0"/>
+                        <Grid DockPanel.Dock="Right" Width="260" Height="35">
+                            <TextBox x:Name="SearchBox"
+                                     VerticalContentAlignment="Center"
+                                     Padding="10,0"
+                                     BorderBrush="#E1E4E8"
+                                     TextChanged="SearchBox_TextChanged"/>
+                            <TextBlock Text="Поиск клиента..."
+                                       Foreground="#999999"
+                                       VerticalAlignment="Center"
+                                       Margin="12,0,0,0"
+                                       IsHitTestVisible="False">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
 
-                        <Button Content="Обновить" Width="100" Height="35"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
 
-                    </StackPanel>
+                            <Button x:Name="AddButton" Content="Добавить" Width="100" Height="35" Margin="0,0,10,0"
+                                    Background="#4A6CF7" Foreground="White" BorderThickness="0" Cursor="Hand"
+                                    Click="Add_Click"/>
 
-                    <DataGrid Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column">
+                            <Button x:Name="EditButton" Content="Изменить" Width="100" Height="35" Margin="0,0,10,0"
+                                    IsEnabled="False" Click="Edit_Click"/>
+
+                            <Button x:Name="DeleteButton" Content="Удалить" Width="100" Height="35" Margin="0,0,10,0"
+                                    Foreground="#D93025" IsEnabled="False" Click="Delete_Click"/>
+
+                            <Button x:Name="RefreshButton" Content="Обновить" Width="100" Height="35"
+                                    Click="Refresh_Click"/>
+
+                        </StackPanel>
+
+                    </DockPanel>
+
+                    <DataGrid x:Name="ClientsGrid" Grid.Row="1"
+                              AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                              HeadersVisibility="Column" SelectionMode="Single"
+                              GridLinesVisibility="Horizontal" BorderThickness="0" Background="White"
+                              SelectionChanged="ClientsGrid_SelectionChanged"
+                              MouseDoubleClick="ClientsGrid_DoubleClick">
 
                         <DataGrid.Columns>
 
-                            <DataGridTextColumn Header="ID" Width="60"/>
+                            <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="60"/>
 
-                            <DataGridTextColumn Header="Имя" Width="*"/>
+                            <DataGridTextColumn Header="Имя" Binding="{Binding Name}" Width="*"/>
 
-                            <DataGridTextColumn Header="Фамилия" Width="*"/>
+                            <DataGridTextColumn Header="Фамилия" Binding="{Binding Surname}" Width="*"/>
 
-                            <DataGridTextColumn Header="Email" Width="1.5*"/>
+                            <DataGridTextColumn Header="Email" Binding="{Binding Email}" Width="1.5*"/>
 
-                            <DataGridTextColumn Header="Телефон" Width="*"/>
+                            <DataGridTextColumn Header="Телефон" Binding="{Binding Phone}" Width="*"/>
 
-                            <DataGridTextColumn Header="Паспорт" Width="*"/>
+                            <DataGridTextColumn Header="Паспорт" Binding="{Binding Passport}" Width="*"/>
 
                         </DataGrid.Columns>
 
@@ -67,7 +110,17 @@
 
             </Border>
 
-            <TextBlock Grid.Row="2" Text="TravelCore" Foreground="#999999" FontSize="11" Margin="0,15,0,0"/>
+            <!-- Статус и подпись -->
+            <DockPanel Grid.Row="2" Margin="0,15,0,0">
+
+                <TextBlock DockPanel.Dock="Right" Text="TravelCore" Foreground="#999999" FontSize="11"/>
+
+                <ProgressBar x:Name="Progress" DockPanel.Dock="Right" Width="120" Height="6" Margin="0,0,20,0"
+                             IsIndeterminate="True" Visibility="Collapsed"/>
+
+                <TextBlock x:Name="StatusText" Foreground="#777777" FontSize="12"/>
+
+            </DockPanel>
 
         </Grid>
 

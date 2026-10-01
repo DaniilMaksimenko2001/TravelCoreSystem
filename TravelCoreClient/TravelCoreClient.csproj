@@ -20,8 +20,15 @@
 		<Page Include="UI\ClientsPage.xaml" />
 		<Page Include="UI\CountriesPage.xaml" />
 		<Page Include="UI\NavigationMenu.xaml" />
+		<Page Include="UI\Сlients\ClientEditPage.xaml" />
 	</ItemGroup>
 	<!--
+	<ItemGroup>
+	  <None Update="UI\ClientEditPage.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </None>
+	</ItemGroup>
+	
 	<ItemGroup>
 	  <None Update="UI\NavigationMenu.xaml">
 	    <Generator>MSBuild:Compile</Generator>

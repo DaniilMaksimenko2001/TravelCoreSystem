@@ -13,6 +13,7 @@ namespace TravelCoreClient.Services
         // для исключений
         public static string Describe(Exception ex) => ex switch
         {
+            ApiException api => api.Message,
             HttpRequestException { InnerException: SocketException { SocketErrorCode: SocketError.ConnectionRefused } }
                 => "Сервер недоступен. Проверьте, что backend запущен (127.0.0.1:8000).",
 
@@ -30,6 +31,17 @@ namespace TravelCoreClient.Services
 
             _ => $"Непредвиденная ошибка: {ex.Message}"
         };
+
+        // выбрасывает ApiException с текстом сервера, если ответ с ошибкой
+        public static async Task ThrowIfErrorAsync(HttpResponseMessage resp)
+        {
+            if (resp.IsSuccessStatusCode) return;
+            throw new ApiException(resp.StatusCode, await DescribeAsync(resp));
+        }
+
+        // при 401 пользователя уже вернули на логин, сообщение не нужно
+        public static bool IsUnauthorized(Exception ex) =>
+            ex is ApiException { StatusCode: HttpStatusCode.Unauthorized };
 
         // для ответов, которые пришли с кодом ошибки
         public static async Task<string> DescribeAsync(HttpResponseMessage resp)
