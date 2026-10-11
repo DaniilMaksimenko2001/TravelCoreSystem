@@ -7,7 +7,8 @@
       mc:Ignorable="d"
       d:DesignHeight="700"
       d:DesignWidth="1100"
-      Title="CountriesPage">
+      Title="CountriesPage"
+      Loaded="Page_Loaded">
 
     <Grid Background="#F5F6F8">
 
@@ -37,35 +38,28 @@
                     </Grid.RowDefinitions>
 
                     <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,15">
-
-                        <Button Content="Добавить" Width="100" Height="35" Margin="0,0,10,0"/>
-
-                        <Button Content="Обновить" Width="100" Height="35"/>
-
+                        <Button Content="Добавить" Width="100" Height="35" Margin="0,0,10,0" Click="AddButton_Click"/>
+                        <Button Content="Изменить" Width="100" Height="35" Margin="0,0,10,0" Click="EditButton_Click"/>
+                        <Button Content="Удалить" Width="100" Height="35" Margin="0,0,10,0" Click="DeleteButton_Click"/>
+                        <Button Content="Обновить" Width="100" Height="35" Click="RefreshButton_Click"/>
                     </StackPanel>
 
-                    <DataGrid Grid.Row="1"
+                    <DataGrid x:Name="CountriesGrid"
+                              Grid.Row="1"
                               AutoGenerateColumns="False"
                               IsReadOnly="True"
                               CanUserAddRows="False"
+                              SelectionMode="Single"
                               HeadersVisibility="Column">
 
                         <DataGrid.Columns>
-
-                            <DataGridTextColumn Header="ID" Width="80"/>
-
-                            <DataGridTextColumn Header="Название страны" Width="*"/>
-
-                            <DataGridTextColumn Header="Код страны" Width="180"/>
-
+                            <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="80"/>
+                            <DataGridTextColumn Header="Название страны" Binding="{Binding Name}" Width="*"/>
+                            <DataGridTextColumn Header="Код страны" Binding="{Binding Code}" Width="180"/>
                         </DataGrid.Columns>
-
                     </DataGrid>
-
                 </Grid>
-
             </Border>
-
             <TextBlock Grid.Row="2" Text="TravelCore" Foreground="#999999" FontSize="11" Margin="0,15,0,0"/>
 
         </Grid>
