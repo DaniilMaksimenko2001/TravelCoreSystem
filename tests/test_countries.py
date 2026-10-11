@@ -13,7 +13,7 @@ from app.api.countries import router
 from app.core.dependencies import require_role
 from app.core.security import get_current_user
 from app.db.tables import Base
-from app.dependencies import get_db
+from app.core.dependencies import get_db
 from app.models.country_model import Country
 from app.models.user_model import UserRole
 
