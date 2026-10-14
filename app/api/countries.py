@@ -33,7 +33,6 @@ async def list_countries(
         size=size,
     )
 
-
 @router.get("/{country_id}", response_model=CountryRead)
 async def get_country(
     country_id: int, session: Session = Depends(get_db)
