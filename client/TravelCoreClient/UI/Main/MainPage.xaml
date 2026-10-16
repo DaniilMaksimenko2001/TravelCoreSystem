@@ -13,9 +13,6 @@
                     <TextBlock x:Name="GreetingText" Style="{StaticResource PageTitle}"/>
                     <TextBlock Text="Сводка по данным TravelCore" Style="{StaticResource PageSubtitle}" Margin="0,6,0,0"/>
                 </StackPanel>
-                <Button Grid.Column="1" Content="Бронирования"
-                        Style="{StaticResource PrimaryButton}" VerticalAlignment="Center"
-                        Click="OpenBookings_Click"/>
             </Grid>
 
             <UniformGrid Columns="4" Margin="0,0,0,24">
@@ -62,8 +59,11 @@
                                    TextWrapping="Wrap"/>
                     </Border>
                     <Grid>
-                        <DataGrid x:Name="ClientsGrid" Style="{StaticResource AppDataGrid}"
-                                  MinHeight="270" MaxHeight="520">
+                        <DataGrid x:Name="ClientsGrid" 
+                                  Style="{StaticResource AppDataGrid}"
+                                  MinHeight="270" 
+                                  MaxHeight="520"
+                                  AutoGenerateColumns="False">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Клиент" Binding="{Binding FullName}" Width="2*"/>
                                 <DataGridTextColumn Header="Телефон" Binding="{Binding Phone}" Width="*"/>

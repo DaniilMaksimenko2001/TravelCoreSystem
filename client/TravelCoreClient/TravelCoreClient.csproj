@@ -15,17 +15,44 @@
 		<ApplicationDefinition Include="App.xaml" />
 		<PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
 		<Page Include="UI\MainWindow.xaml" />
-		<Page Include="UI\LoginPage.xaml" />
-		<Page Include="UI\MainPage.xaml" />
-		<Page Include="UI\ClientsPage.xaml" />
-		<Page Include="UI\CountriesPage.xaml" />
+		<Page Include="UI\Login\LoginPage.xaml" />
+		<Page Include="UI\Main\MainPage.xaml" />
+		<Page Include="UI\Сlients\ClientsPage.xaml" />
+		<Page Include="UI\Countries\CountriesPage.xaml" />
 		<Page Include="UI\NavigationMenu.xaml" />
 		<Page Include="UI\TravelCoreTheme.xaml" />
 		<Page Include="UI\UnavailableSectionPage.xaml" />
 		<Page Include="UI\Сlients\ClientEditPage.xaml" />
-		<Page Include="UI\CountryEditPage.xaml" />
+		<Page Include="UI\Countries\CountryEditPage.xaml" />
+		<Page Include="UI\Tours\ToursPage.xaml" />
+		<Page Include="UI\Bookings\BookingsPage.xaml" />
+		<Page Include="UI\Bookings\AddBookingPage.xaml" />
 	</ItemGroup>
 	<!--
+	<ItemGroup>
+	  <None Update="UI\AddBookingPage.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </None>
+	</ItemGroup>
+	
+	<ItemGroup>
+	  <Folder Include="UI\Bookings\" />
+	</ItemGroup>
+	<ItemGroup>
+	  <None Update="UI\BookingsPage.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </None>
+	</ItemGroup>
+	
+	<ItemGroup>
+	  <Folder Include="UI\Tours\" />
+	</ItemGroup>
+	<ItemGroup>
+	  <None Update="UI\ToursPage.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </None>
+	</ItemGroup>
+	
 	<ItemGroup>
 	  <None Update="UI\CountryEditPage.xaml">
 	    <Generator>MSBuild:Compile</Generator>

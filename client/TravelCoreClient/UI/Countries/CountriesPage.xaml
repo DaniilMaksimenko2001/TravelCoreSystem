@@ -51,7 +51,8 @@
                         <DataGrid x:Name="CountriesGrid" Style="{StaticResource AppDataGrid}"
                                   MinHeight="340" MaxHeight="680"
                                   SelectionChanged="CountriesGrid_SelectionChanged"
-                                  MouseDoubleClick="CountriesGrid_DoubleClick">
+                                  MouseDoubleClick="CountriesGrid_DoubleClick"
+                                  AutoGenerateColumns="False">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Название" Binding="{Binding Name}"
                                                     FontWeight="SemiBold" Width="2*"/>

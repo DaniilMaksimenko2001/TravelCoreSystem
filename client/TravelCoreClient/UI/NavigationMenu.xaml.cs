@@ -33,11 +33,10 @@ namespace TravelCoreClient
             Navigate(CountriesButton, new CountriesPage());
 
         private void OpenToursPage(object sender, RoutedEventArgs e) =>
-            Navigate(ToursButton, new UnavailableSectionPage("Туры", "Направления, даты, места и базовая цена"));
+            Navigate(ToursButton, new ToursPage());
 
         private void OpenBookingsPage(object sender, RoutedEventArgs e) =>
-            Navigate(BookingsButton, new UnavailableSectionPage(
-                "Бронирования", "Все брони, статусы и суммы", showBookingSteps: true));
+            Navigate(BookingsButton, new BookingsPage());
 
         private void OpenPaymentsPage(object sender, RoutedEventArgs e) =>
             Navigate(PaymentsButton, new UnavailableSectionPage("Платежи", "Управление платежами и статусами оплат"));

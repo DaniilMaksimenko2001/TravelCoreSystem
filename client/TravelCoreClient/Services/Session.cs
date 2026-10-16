@@ -1,7 +1,8 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿
+using System;
 using System.IdentityModel.Tokens.Jwt;
+using System.Linq;
+using TravelCoreClient.Models;
 
 namespace TravelCoreClient.Services
 {
@@ -10,6 +11,13 @@ namespace TravelCoreClient.Services
         public static string? Token { get; private set; }
         public static string? Username { get; private set; }
         public static string? Role { get; private set; }
+        public static UserResponse? User { get; private set; }
+
+        public static string FullName =>
+            User is null
+                ? Username ?? "Пользователь"
+                : $"{User.Name} {User.Surname}".Trim();
+
         public static string RoleDisplayName => Role?.ToLowerInvariant() switch
         {
             "admin" => "Администратор",
@@ -18,26 +26,39 @@ namespace TravelCoreClient.Services
             "viewer" => "Только просмотр",
             _ => Role ?? "Роль не указана"
         };
-        public static bool IsAuthenticated => !string.IsNullOrEmpty(Token);
+
+        public static bool IsAuthenticated =>
+            !string.IsNullOrEmpty(Token);
 
         public static event Action? Changed;
-        public static void Start(string token)
+
+        public static void Start(string token, UserResponse user)
         {
             Token = token;
+            User = user;
+
             var jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
-            // имена claim'ов должны совпадать с теми, что кладёт backend
-            Username = jwt.Claims.FirstOrDefault(c => c.Type == "sub")?.Value;
-            Role = jwt.Claims.FirstOrDefault(c => c.Type == "role")?.Value;
+
+            Username = user.Username;
+            Role = !string.IsNullOrWhiteSpace(user.Role)
+                ? user.Role
+                : jwt.Claims.FirstOrDefault(c => c.Type == "role")?.Value;
+
             Changed?.Invoke();
         }
 
         public static void Clear()
         {
-            Token = Username = Role = null;
+            Token = null;
+            Username = null;
+            Role = null;
+            User = null;
+
             Changed?.Invoke();
         }
 
         public static bool IsInRole(params string[] roles) =>
-            Role is not null && roles.Contains(Role, StringComparer.OrdinalIgnoreCase);
+            Role is not null &&
+            roles.Contains(Role, StringComparer.OrdinalIgnoreCase);
     }
 }

@@ -1,22 +1,23 @@
-﻿using System;
-using System.Collections.Generic;
+﻿
+using System;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
-using System.Text;
-using TravelCoreClient.Models;
 using System.Text.Json;
-
+using System.Threading.Tasks;
+using TravelCoreClient.Models;
 
 namespace TravelCoreClient.Services
 {
     public static class AuthService
     {
-        public static async Task<(bool ok, string? error)> LoginAsync(string username, string password)
+        public static async Task<(bool ok, string? error)> LoginAsync(
+            string username, string password)
         {
             try
             {
-                var resp = await ApiClient.Http.PostAsJsonAsync("auth/login",
+                var resp = await ApiClient.Http.PostAsJsonAsync(
+                    "auth/login",
                     new LoginRequest(username, password));
 
                 if (resp.StatusCode == HttpStatusCode.Unauthorized)
@@ -25,11 +26,18 @@ namespace TravelCoreClient.Services
                 if (!resp.IsSuccessStatusCode)
                     return (false, await ApiErrors.DescribeAsync(resp));
 
-                var token = await resp.Content.ReadFromJsonAsync<TokenResponse>();
-                if (token is null || string.IsNullOrEmpty(token.AccessToken))
+                var response =
+                    await resp.Content.ReadFromJsonAsync<TokenResponse>();
+
+                if (response is null ||
+                    string.IsNullOrWhiteSpace(response.AccessToken))
                     return (false, "Сервер не вернул токен");
 
-                Session.Start(token.AccessToken);
+                if (response.User is null)
+                    return (false, "Сервер не вернул данные пользователя");
+
+                Session.Start(response.AccessToken, response.User);
+
                 return (true, null);
             }
             catch (Exception ex) when (ex is HttpRequestException

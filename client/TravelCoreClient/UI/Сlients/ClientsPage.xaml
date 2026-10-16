@@ -96,7 +96,8 @@
                         <DataGrid x:Name="ClientsGrid" Style="{StaticResource AppDataGrid}"
                                   MinHeight="300" MaxHeight="620"
                                   SelectionChanged="ClientsGrid_SelectionChanged"
-                                  MouseDoubleClick="ClientsGrid_DoubleClick">
+                                  MouseDoubleClick="ClientsGrid_DoubleClick"
+                                  AutoGenerateColumns="False">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Клиент" Binding="{Binding FullName}"
                                                     FontWeight="SemiBold" Width="2*"/>

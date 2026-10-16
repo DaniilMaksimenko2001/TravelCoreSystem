@@ -11,7 +11,7 @@ namespace TravelCoreClient
         public MainPage()
         {
             InitializeComponent();
-            GreetingText.Text = $"Добрый день, {Session.Username ?? "пользователь"}";
+            GreetingText.Text = $"Добрый день, {Session.FullName}";
             RoleText.Text = Session.RoleDisplayName;
             Loaded += async (_, _) => await LoadAsync();
         }
@@ -70,8 +70,5 @@ namespace TravelCoreClient
             if (!_isBusy) await LoadAsync();
         }
 
-        private void OpenBookings_Click(object sender, RoutedEventArgs e) =>
-            NavigationService?.Navigate(new UnavailableSectionPage(
-                "Бронирования", "Все брони, статусы и суммы", showBookingSteps: true));
     }
 }
