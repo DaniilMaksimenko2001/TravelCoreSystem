@@ -36,6 +36,7 @@ namespace TravelCoreClient
 
         public void ShowMainInterface()
         {
+            NavigationRow.Height = new GridLength(80);
             NavigationMenu.ApplyRole();
             NavigationMenu.Visibility = Visibility.Visible;
             MainFrame.Navigate(new MainPage());
@@ -43,6 +44,7 @@ namespace TravelCoreClient
 
         public void ShowLogin()
         {
+            NavigationRow.Height = new GridLength(0);
             NavigationMenu.Visibility = Visibility.Collapsed;
             MainFrame.Navigate(new LoginPage());
         }

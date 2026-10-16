@@ -13,6 +13,7 @@ namespace TravelCoreClient.Models
         [JsonPropertyName("id")] public int Id { get; set; }
         [JsonPropertyName("name")] public string Name { get; set; } = "";
         [JsonPropertyName("surname")] public string Surname { get; set; } = "";
+        [JsonIgnore] public string FullName => $"{Surname} {Name}".Trim();
         [JsonPropertyName("email")] public string? Email { get; set; }
         [JsonPropertyName("phone")] public string? Phone { get; set; }
         [JsonPropertyName("passport")] public string? Passport { get; set; }

@@ -1,18 +1,8 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
 using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
 using TravelCoreClient.Models;
 using TravelCoreClient.Services;
-using TravelCoreClient;
 
 namespace TravelCoreClient
 {
@@ -29,19 +19,35 @@ namespace TravelCoreClient
 
         private ClientDto? Selected => ClientsGrid.SelectedItem as ClientDto;
 
-        // ---------- загрузка и фильтр ----------
-
         private async Task LoadAsync()
         {
             SetBusy(true);
+            ErrorBanner.Visibility = Visibility.Collapsed;
             try
             {
                 _all = await ClientsService.GetAllAsync();
+                TotalCountText.Text = _all.Count.ToString();
+                var month = DateTime.Now;
+                NewCountText.Text = _all.Count(client =>
+                    client.CreatedAt is DateTime createdAt &&
+                    createdAt.Year == month.Year && createdAt.Month == month.Month).ToString();
                 ApplyFilter();
             }
             catch (Exception ex)
             {
-                ShowError(ex);
+                if (!ApiErrors.IsUnauthorized(ex))
+                {
+                    _all = new();
+                    TotalCountText.Text = "—";
+                    NewCountText.Text = "—";
+                    FilteredCountText.Text = "—";
+                    ErrorText.Text = ApiErrors.Describe(ex);
+                    ErrorBanner.Visibility = Visibility.Visible;
+                    StatusText.Text = "Не удалось загрузить клиентов.";
+                    ClientsGrid.ItemsSource = null;
+                    EmptyState.Text = "Данные не загружены.";
+                    EmptyState.Visibility = Visibility.Visible;
+                }
             }
             finally
             {
@@ -51,33 +57,35 @@ namespace TravelCoreClient
 
         private void ApplyFilter()
         {
-            var q = SearchBox.Text.Trim();
-            IEnumerable<ClientDto> list = _all;
-
-            if (q.Length > 0)
+            var query = SearchBox.Text.Trim();
+            IEnumerable<ClientDto> clients = _all;
+            if (query.Length > 0)
             {
-                list = _all.Where(c =>
-                    Contains(c.Surname, q) || Contains(c.Name, q) || Contains(c.Email, q) ||
-                    Contains(c.Phone, q) || Contains(c.Passport, q));
+                clients = _all.Where(client =>
+                    Contains(client.FullName, query) || Contains(client.Email, query) ||
+                    Contains(client.Phone, query) || Contains(client.Passport, query));
             }
 
-            var result = list.ToList();
+            var result = clients.ToList();
             ClientsGrid.ItemsSource = result;
-            StatusText.Text = q.Length == 0
-                ? $"Клиентов: {_all.Count}"
+            FilteredCountText.Text = result.Count.ToString();
+            EmptyState.Text = query.Length == 0 ? "Клиентов пока нет." : "По вашему запросу ничего не найдено.";
+            EmptyState.Visibility = result.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            StatusText.Text = query.Length == 0
+                ? $"Показано клиентов: {result.Count}"
                 : $"Найдено: {result.Count} из {_all.Count}";
+            UpdateButtons();
         }
 
-        private static bool Contains(string? value, string q) =>
-            value?.Contains(q, StringComparison.CurrentCultureIgnoreCase) == true;
-
-        // ---------- состояние интерфейса ----------
+        private static bool Contains(string? value, string query) =>
+            value?.Contains(query, StringComparison.CurrentCultureIgnoreCase) == true;
 
         private void SetBusy(bool busy)
         {
             _busy = busy;
             Progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
             AddButton.IsEnabled = RefreshButton.IsEnabled = !busy;
+            SearchBox.IsEnabled = !busy;
             UpdateButtons();
         }
 
@@ -88,25 +96,21 @@ namespace TravelCoreClient
 
         private void ShowError(Exception ex)
         {
-            if (ApiErrors.IsUnauthorized(ex)) return;   // уже вернули на экран входа
-            MessageBox.Show(ApiErrors.Describe(ex), "Клиенты",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (ApiErrors.IsUnauthorized(ex)) return;
+            ErrorText.Text = ApiErrors.Describe(ex);
+            ErrorBanner.Visibility = Visibility.Visible;
         }
-
-        // ---------- обработчики ----------
 
         private void ClientsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
             UpdateButtons();
 
         private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
         {
-            if (ClientsGrid is null) return;   // событие может прийти при инициализации
-            ApplyFilter();
+            if (ClientsGrid is not null) ApplyFilter();
         }
 
         private async void Refresh_Click(object sender, RoutedEventArgs e) => await LoadAsync();
 
-        // форма открывается в том же Frame; при возврате сработает Loaded и список обновится
         private void Add_Click(object sender, RoutedEventArgs e) =>
             NavigationService?.Navigate(new ClientEditPage());
 
@@ -116,18 +120,16 @@ namespace TravelCoreClient
 
         private void EditSelected()
         {
-            var client = Selected;
-            if (client is null) return;
-            NavigationService?.Navigate(new ClientEditPage(client));
+            if (Selected is { } client)
+                NavigationService?.Navigate(new ClientEditPage(client));
         }
 
         private async void Delete_Click(object sender, RoutedEventArgs e)
         {
-            var client = Selected;
-            if (client is null) return;
+            if (Selected is not { } client) return;
 
             var answer = MessageBox.Show(
-                $"Удалить клиента {client.Surname} {client.Name}?", "Подтверждение",
+                $"Удалить клиента {client.FullName}?", "Подтверждение",
                 MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Yes) return;
 
@@ -135,15 +137,13 @@ namespace TravelCoreClient
             try
             {
                 await ClientsService.DeleteAsync(client.Id);
+                await LoadAsync();
             }
             catch (Exception ex)
             {
                 ShowError(ex);
                 SetBusy(false);
-                return;
             }
-
-            await LoadAsync();
         }
     }
 }

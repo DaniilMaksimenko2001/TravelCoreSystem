@@ -10,6 +10,14 @@ namespace TravelCoreClient.Services
         public static string? Token { get; private set; }
         public static string? Username { get; private set; }
         public static string? Role { get; private set; }
+        public static string RoleDisplayName => Role?.ToLowerInvariant() switch
+        {
+            "admin" => "Администратор",
+            "manager" => "Менеджер",
+            "accountant" => "Бухгалтер",
+            "viewer" => "Только просмотр",
+            _ => Role ?? "Роль не указана"
+        };
         public static bool IsAuthenticated => !string.IsNullOrEmpty(Token);
 
         public static event Action? Changed;

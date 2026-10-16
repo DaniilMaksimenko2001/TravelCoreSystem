@@ -1,15 +1,6 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
+using System.Windows.Controls.Primitives;
 using TravelCoreClient.Services;
 
 namespace TravelCoreClient
@@ -19,36 +10,58 @@ namespace TravelCoreClient
         public NavigationMenu()
         {
             InitializeComponent();
+            ApplyRole();
         }
 
-        private void OpenClientsPage(object sender, RoutedEventArgs e)
-        {
-            MainWindow mainWindow = (MainWindow)Application.Current.MainWindow;
-            mainWindow.MainFrame.Navigate(new ClientsPage());
-        }
-
-        private void OpenCountriesPage(object sender, RoutedEventArgs e)
-        {
-            MainWindow mainWindow = (MainWindow)Application.Current.MainWindow;
-            mainWindow.MainFrame.Navigate(new CountriesPage());
-        }
-
-        private void OpenMainPage(object sender, RoutedEventArgs e)
-        {
-            MainWindow mainWindow = (MainWindow)Application.Current.MainWindow;
-            mainWindow.MainFrame.Navigate(new MainPage());
-        }
         public void ApplyRole()
         {
-            UserMenuItem.Header = Session.Username ?? "Пользователь";
-            UserMenuItem.ToolTip = Session.Role;
-
-            // роли подставьте те, что реально лежат в JWT на backend
-            CountriesMenuItem.Visibility = Session.IsInRole("admin")
+            UserNameText.Text = Session.Username ?? "Пользователь";
+            UserRoleText.Text = Session.RoleDisplayName;
+            CountriesButton.Visibility = Session.IsInRole("admin")
                 ? Visibility.Visible : Visibility.Collapsed;
-
-            PaymentsMenuItem.Visibility = Session.IsInRole("admin", "accountant")
+            PaymentsButton.Visibility = Session.IsInRole("admin", "accountant")
                 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void OpenMainPage(object sender, RoutedEventArgs e) =>
+            Navigate(DashboardButton, new MainPage());
+
+        private void OpenClientsPage(object sender, RoutedEventArgs e) =>
+            Navigate(ClientsButton, new ClientsPage());
+
+        private void OpenCountriesPage(object sender, RoutedEventArgs e) =>
+            Navigate(CountriesButton, new CountriesPage());
+
+        private void OpenToursPage(object sender, RoutedEventArgs e) =>
+            Navigate(ToursButton, new UnavailableSectionPage("Туры", "Направления, даты, места и базовая цена"));
+
+        private void OpenBookingsPage(object sender, RoutedEventArgs e) =>
+            Navigate(BookingsButton, new UnavailableSectionPage(
+                "Бронирования", "Все брони, статусы и суммы", showBookingSteps: true));
+
+        private void OpenPaymentsPage(object sender, RoutedEventArgs e) =>
+            Navigate(PaymentsButton, new UnavailableSectionPage("Платежи", "Управление платежами и статусами оплат"));
+
+        private void OpenReportsPage(object sender, RoutedEventArgs e) =>
+            Navigate(ReportsButton, new UnavailableSectionPage("Отчёты", "Выручка и бронирования за выбранный период"));
+
+        private void OpenUsersPage(object sender, RoutedEventArgs e) =>
+            Navigate(UsersButton, new UnavailableSectionPage("Пользователи", "Сотрудники, роли и доступ к системе"));
+
+        private void Navigate(ToggleButton activeButton, Page page)
+        {
+            if (Application.Current.MainWindow is not MainWindow mainWindow) return;
+
+            foreach (var button in new[]
+                     {
+                         DashboardButton, ToursButton, ClientsButton, BookingsButton,
+                         PaymentsButton, CountriesButton, ReportsButton, UsersButton
+                     })
+            {
+                button.IsChecked = button == activeButton;
+            }
+
+            mainWindow.MainFrame.Navigate(page);
         }
 
         private void Logout_Click(object sender, RoutedEventArgs e) => AuthService.Logout();

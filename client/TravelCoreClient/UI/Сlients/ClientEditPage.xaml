@@ -8,53 +8,46 @@
       d:DesignHeight="700" d:DesignWidth="1100"
       Title="ClientEditPage">
 
-    <Grid Background="#F5F6F8">
+    <Grid Background="{StaticResource PageBackgroundBrush}">
 
         <ScrollViewer VerticalScrollBarVisibility="Auto">
 
             <StackPanel Margin="30">
 
                 <StackPanel Margin="0,0,0,25">
-                    <TextBlock x:Name="HeaderText" Text="Новый клиент" FontSize="30" FontWeight="SemiBold" Foreground="#20242A"/>
-                    <TextBlock Text="Поля, отмеченные звёздочкой, обязательны" FontSize="13" Foreground="#777777" Margin="0,5,0,0"/>
+                    <TextBlock x:Name="HeaderText" Text="Новый клиент" Style="{StaticResource PageTitle}"/>
+                    <TextBlock Text="Поля, отмеченные звёздочкой, обязательны" Style="{StaticResource PageSubtitle}" Margin="0,5,0,0"/>
                 </StackPanel>
 
-                <Border Background="White" BorderBrush="#E1E4E8" BorderThickness="1" CornerRadius="6"
-                        Padding="30" Width="520" HorizontalAlignment="Left">
+                <Border Style="{StaticResource Card}" Padding="30" Width="520" HorizontalAlignment="Left">
 
                     <StackPanel>
 
-                        <TextBlock Text="Фамилия *" FontSize="13" Foreground="#5A5C60" Margin="0,0,0,4"/>
-                        <TextBox x:Name="SurnameBox" Height="36" VerticalContentAlignment="Center" Padding="8,0"
-                                 BorderBrush="#E1E4E8" Margin="0,0,0,16"/>
+                        <TextBlock Text="Фамилия *" Style="{StaticResource FieldLabel}"/>
+                        <TextBox x:Name="SurnameBox" Style="{StaticResource InputTextBox}" Margin="0,0,0,16"/>
 
-                        <TextBlock Text="Имя *" FontSize="13" Foreground="#5A5C60" Margin="0,0,0,4"/>
-                        <TextBox x:Name="NameBox" Height="36" VerticalContentAlignment="Center" Padding="8,0"
-                                 BorderBrush="#E1E4E8" Margin="0,0,0,16"/>
+                        <TextBlock Text="Имя *" Style="{StaticResource FieldLabel}"/>
+                        <TextBox x:Name="NameBox" Style="{StaticResource InputTextBox}" Margin="0,0,0,16"/>
 
-                        <TextBlock Text="Email" FontSize="13" Foreground="#5A5C60" Margin="0,0,0,4"/>
-                        <TextBox x:Name="EmailBox" Height="36" VerticalContentAlignment="Center" Padding="8,0"
-                                 BorderBrush="#E1E4E8" Margin="0,0,0,16"/>
+                        <TextBlock Text="Email" Style="{StaticResource FieldLabel}"/>
+                        <TextBox x:Name="EmailBox" Style="{StaticResource InputTextBox}" Margin="0,0,0,16"/>
 
-                        <TextBlock Text="Телефон" FontSize="13" Foreground="#5A5C60" Margin="0,0,0,4"/>
-                        <TextBox x:Name="PhoneBox" Height="36" VerticalContentAlignment="Center" Padding="8,0"
-                                 BorderBrush="#E1E4E8" Margin="0,0,0,16"/>
+                        <TextBlock Text="Телефон" Style="{StaticResource FieldLabel}"/>
+                        <TextBox x:Name="PhoneBox" Style="{StaticResource InputTextBox}" Margin="0,0,0,16"/>
 
-                        <TextBlock Text="Паспорт *" FontSize="13" Foreground="#5A5C60" Margin="0,0,0,4"/>
-                        <TextBox x:Name="PassportBox" Height="36" VerticalContentAlignment="Center" Padding="8,0"
-                                 BorderBrush="#E1E4E8" Margin="0,0,0,16"/>
+                        <TextBlock Text="Паспорт *" Style="{StaticResource FieldLabel}"/>
+                        <TextBox x:Name="PassportBox" Style="{StaticResource InputTextBox}" Margin="0,0,0,16"/>
 
-                        <TextBlock x:Name="ErrorText" Foreground="#D93025" FontSize="13"
+                        <TextBlock x:Name="ErrorText" Foreground="{StaticResource ErrorTextBrush}" FontSize="13"
                                    TextWrapping="Wrap" Margin="0,0,0,16"/>
 
                         <StackPanel Orientation="Horizontal">
 
-                            <Button x:Name="SaveButton" Content="Сохранить" Width="120" Height="36"
-                                    IsDefault="True" Background="#4A6CF7" Foreground="White"
-                                    BorderThickness="0" Cursor="Hand" Click="Save_Click"/>
+                            <Button x:Name="SaveButton" Content="Сохранить" MinWidth="120"
+                                    IsDefault="True" Style="{StaticResource PrimaryButton}" Click="Save_Click"/>
 
-                            <Button x:Name="CancelButton" Content="Отмена" Width="100" Height="36" Margin="10,0,0,0"
-                                    IsCancel="True" Click="Cancel_Click"/>
+                            <Button x:Name="CancelButton" Content="Отмена" MinWidth="100" Margin="10,0,0,0"
+                                    IsCancel="True" Style="{StaticResource ButtonBaseStyle}" Click="Cancel_Click"/>
 
                         </StackPanel>
 

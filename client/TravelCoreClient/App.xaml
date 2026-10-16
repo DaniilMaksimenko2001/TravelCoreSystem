@@ -4,6 +4,10 @@
              xmlns:local="clr-namespace:TravelCoreClient"
              StartupUri="UI/MainWindow.xaml">
     <Application.Resources>
-         
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/TravelCoreClient;component/UI/TravelCoreTheme.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>

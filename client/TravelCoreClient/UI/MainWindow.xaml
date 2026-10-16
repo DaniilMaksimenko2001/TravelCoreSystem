@@ -6,15 +6,15 @@
         xmlns:local="clr-namespace:TravelCoreClient"
         mc:Ignorable="d"
         Title="TravelCore"
-        Height="700"
-        Width="1100"
-        MinHeight="600"
-        MinWidth="900"
+        Height="900"
+        Width="1440"
+        MinHeight="680"
+        MinWidth="980"
         WindowStartupLocation="CenterScreen">
 
-    <Grid Background="#F5F6F8">
+    <Grid Background="{StaticResource PageBackgroundBrush}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="65"/>
+            <RowDefinition x:Name="NavigationRow" Height="80"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 

@@ -20,6 +20,8 @@
 		<Page Include="UI\ClientsPage.xaml" />
 		<Page Include="UI\CountriesPage.xaml" />
 		<Page Include="UI\NavigationMenu.xaml" />
+		<Page Include="UI\TravelCoreTheme.xaml" />
+		<Page Include="UI\UnavailableSectionPage.xaml" />
 		<Page Include="UI\Сlients\ClientEditPage.xaml" />
 		<Page Include="UI\CountryEditPage.xaml" />
 	</ItemGroup>

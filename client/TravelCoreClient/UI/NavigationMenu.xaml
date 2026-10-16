@@ -1,58 +1,63 @@
-﻿<UserControl x:Class="TravelCoreClient.NavigationMenu"
+<UserControl x:Class="TravelCoreClient.NavigationMenu"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-             xmlns:local="clr-namespace:TravelCoreClient"
              mc:Ignorable="d"
-             d:DesignHeight="65"
-             d:DesignWidth="1100">
-
-    <Border Background="#20242A">
-
+             d:DesignHeight="80"
+             d:DesignWidth="1440">
+    <Border Background="{StaticResource NavyBrush}">
         <Grid>
-
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="220"/>
+                <ColumnDefinition Width="215"/>
                 <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="180"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <!-- Логотип -->
-            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="20,0,0,0">
-                <TextBlock Text="TravelCore" Foreground="White" FontSize="24" FontWeight="Bold"/>
-                <TextBlock Text="Tour Management" Foreground="#AEB4BC" FontSize="10" Margin="0,2,0,0"/>
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,8,0">
+                <Border Width="44" Height="44" CornerRadius="22" Background="{StaticResource PrimaryBrush}"
+                        VerticalAlignment="Center" Margin="0,0,10,0">
+                    <TextBlock Text="✈" FontSize="23" Foreground="White"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="TravelCore" Foreground="White" FontSize="21" FontWeight="Bold"/>
+                    <TextBlock Text="Туристическая компания" Foreground="#AABAD3" FontSize="11"/>
+                </StackPanel>
             </StackPanel>
 
-            <!-- Основное меню -->
-            <Menu Grid.Column="1" Background="Transparent" VerticalAlignment="Center">
+            <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Auto"
+                          VerticalScrollBarVisibility="Disabled" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <ToggleButton x:Name="DashboardButton" Content="Главная" Style="{StaticResource NavButton}"
+                                  IsChecked="True" Click="OpenMainPage"/>
+                    <ToggleButton x:Name="ToursButton" Content="Туры" Style="{StaticResource NavButton}"
+                                  Click="OpenToursPage"/>
+                    <ToggleButton x:Name="ClientsButton" Content="Клиенты" Style="{StaticResource NavButton}"
+                                  Click="OpenClientsPage"/>
+                    <ToggleButton x:Name="BookingsButton" Content="Бронирования" Style="{StaticResource NavButton}"
+                                  Click="OpenBookingsPage"/>
+                    <ToggleButton x:Name="PaymentsButton" Content="Платежи" Style="{StaticResource NavButton}"
+                                  Click="OpenPaymentsPage"/>
+                    <ToggleButton x:Name="CountriesButton" Content="Страны" Style="{StaticResource NavButton}"
+                                  Click="OpenCountriesPage"/>
+                    <ToggleButton x:Name="ReportsButton" Content="Отчёты" Style="{StaticResource NavButton}"
+                                  Click="OpenReportsPage"/>
+                    <ToggleButton x:Name="UsersButton" Content="Пользователи" Style="{StaticResource NavButton}"
+                                  Click="OpenUsersPage"/>
+                </StackPanel>
+            </ScrollViewer>
 
-                <MenuItem Header="Главная" Foreground="White" FontSize="14" Click="OpenMainPage"/>
-
-                <MenuItem x:Name="CountriesMenuItem" Header="Страны" Foreground="White" FontSize="14" Click="OpenCountriesPage"/>
-
-                <MenuItem Header="Клиенты" Foreground="White" FontSize="14" Click="OpenClientsPage"/>
-
-                <MenuItem Header="Туры" Foreground="White" Background="#20242A" FontSize="14"/>
-
-                <MenuItem Header="Бронирования" Foreground="White" FontSize="14"/>
-
-                <MenuItem x:Name="PaymentsMenuItem" Header="Оплаты" Foreground="White" FontSize="14"/>
-
-            </Menu>
-
-            <!-- Пользователь -->
-            <Menu Grid.Column="2" Background="Transparent" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,15,0">
-
-                <MenuItem x:Name="UserMenuItem" Header="Менеджер" Foreground="White" FontSize="14">
-                    <MenuItem Header="Профиль"/>
-                    <Separator/>
-                    <MenuItem Header="Выйти" Click="Logout_Click"/>
-                </MenuItem>
-
-            </Menu>
-
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,20,0">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,10,0">
+                    <TextBlock x:Name="UserNameText" Foreground="White" FontWeight="SemiBold"
+                               HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" MaxWidth="150"/>
+                    <TextBlock x:Name="UserRoleText" Foreground="#AABAD3" FontSize="12"
+                               HorizontalAlignment="Right"/>
+                </StackPanel>
+                <Button Content="Выйти" Style="{StaticResource ButtonBaseStyle}" MinHeight="36"
+                        Padding="12,6" Click="Logout_Click"/>
+            </StackPanel>
         </Grid>
-
     </Border>
 </UserControl>
