@@ -15,7 +15,7 @@ class UserResponse(BaseModel):
     name: str
     surname: str
     patronym: str | None
-    email: EmailStr
+    email: str | None
     role: UserRole
     is_active: bool
     created_at: datetime
