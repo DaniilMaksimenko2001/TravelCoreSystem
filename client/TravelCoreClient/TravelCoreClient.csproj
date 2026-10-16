@@ -1,0 +1,55 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+	  <!--Отключаем автоматическое обновление XAML-->
+	<EnableDefaultPageItems>false</EnableDefaultPageItems>
+	<EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+  </PropertyGroup>
+	<!--Прописываем пути вручную-->
+	<ItemGroup>
+		<ApplicationDefinition Include="App.xaml" />
+		<PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
+		<Page Include="UI\MainWindow.xaml" />
+		<Page Include="UI\LoginPage.xaml" />
+		<Page Include="UI\MainPage.xaml" />
+		<Page Include="UI\ClientsPage.xaml" />
+		<Page Include="UI\CountriesPage.xaml" />
+		<Page Include="UI\NavigationMenu.xaml" />
+		<Page Include="UI\Сlients\ClientEditPage.xaml" />
+		<Page Include="UI\CountryEditPage.xaml" />
+	</ItemGroup>
+	<!--
+	<ItemGroup>
+	  <None Update="UI\CountryEditPage.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </None>
+	</ItemGroup>
+
+	<ItemGroup>
+	  <None Update="UI\ClientEditPage.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </None>
+	</ItemGroup>
+	
+	<ItemGroup>
+	  <None Update="UI\NavigationMenu.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </None>
+	</ItemGroup>
+
+	<ItemGroup>
+	  <None Update="UI\CountriesPage.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </None>
+	</ItemGroup>
+	<ItemGroup>
+	  <None Update="UI\ClientsPage.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </None>
+	</ItemGroup> -->
+</Project>
