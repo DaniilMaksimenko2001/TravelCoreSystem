@@ -14,19 +14,19 @@ AIRLINES = {  # при необходимости дополните
     "N4": "Nordwind", "5N": "Smartavia", "WZ": "Red Wings",
 }
 
-# # --- параметры поиска ---
-# ORIGIN = "MOW"
-# DESTINATION = "LED"
-# PERIOD = "2026-12"      # месяц "2026-12" или конкретный день "2026-12-15"
-# DIRECT_ONLY = False     # True — только прямые рейсы
-# TOP = 10
-
 # --- параметры поиска ---
-ORIGIN = "PKC"
-DESTINATION = "MOW"
-PERIOD = "2026-12"      # месяц или конкретный день, например "2026-12-15"
-DIRECT_ONLY = False
+ORIGIN = "MOW"
+DESTINATION = "LED"
+PERIOD = "2026-12"      # месяц "2026-12" или конкретный день "2026-12-15"
+DIRECT_ONLY = False     # True — только прямые рейсы
 TOP = 10
+
+# # --- параметры поиска ---
+# ORIGIN = "PKC"
+# DESTINATION = "MOW"
+# PERIOD = "2026-12"      # месяц или конкретный день, например "2026-12-15"
+# DIRECT_ONLY = False
+# TOP = 10
 
 def fetch_cheapest(origin, destination, period, currency="rub", limit=10, direct=False):
     params = {
