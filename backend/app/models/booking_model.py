@@ -89,6 +89,49 @@ class Booking(Base):
     items: Mapped[list["BookingItem"]] = relationship(
         back_populates="booking", cascade="all, delete-orphan", passive_deletes=True
     )
+    tour: Mapped["Tour"] = relationship(back_populates="bookings")
+
+    @property
+    def warnings(self) -> list[str]:
+        warnings: list[str] = []
+        stays = sorted(
+            (item.check_in, item.check_out)
+            for item in self.items
+            if item.item_type == "hotel"
+            and item.check_in is not None
+            and item.check_out is not None
+        )
+        warnings.extend(
+            f"Gap between hotel stays: {previous[1]} to {following[0]}."
+            for previous, following in zip(stays, stays[1:])
+            if following[0] > previous[1]
+        )
+        legs = self.tour.legs if self.tour is not None else []
+        if legs:
+            for item in self.items:
+                if (
+                    item.item_type != "hotel"
+                    or item.check_in is None
+                    or item.check_out is None
+                    or item.hotel is None
+                ):
+                    continue
+                relevant_legs = [
+                    leg
+                    for leg in legs
+                    if leg.arrive_date < item.check_out
+                    and leg.depart_date > item.check_in
+                ]
+                if not any(
+                    leg.country_id == item.hotel.country_id
+                    and leg.city.casefold() == item.hotel.city.casefold()
+                    for leg in relevant_legs
+                ):
+                    warnings.append(
+                        f"Hotel item {item.id} location does not match a tour stop "
+                        "during the stay."
+                    )
+        return warnings
 
 
 class BookingTraveler(Base):
@@ -152,6 +195,7 @@ class BookingItem(Base):
     rooms: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     booking: Mapped[Booking] = relationship(back_populates="items")
+    hotel: Mapped["Hotel | None"] = relationship()
 
 
 class BookingStatusHistory(Base):

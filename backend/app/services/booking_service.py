@@ -21,6 +21,7 @@ from app.models.client_model import Client
 from app.models.hotel_model import Hotel
 from app.models.tour_model import Tour
 from app.repositories.booking_repository import BookingRepository
+from app.repositories.tour_repository import TourRepository
 from app.schemas.booking_schema import (
     BookingCancel,
     BookingCreate,
@@ -84,6 +85,7 @@ class BookingService:
                     f"Organizer client with id {data.organizer_client_id} was not found"
                 )
             tour = self._active_tour(data.tour_id)
+            self._validate_tour_owner(tour, data.organizer_client_id)
             booking = Booking(
                 organizer_client_id=data.organizer_client_id,
                 tour_id=tour.id,
@@ -101,6 +103,7 @@ class BookingService:
                 booking.travelers.append(BookingTraveler(client_id=client_id))
 
             self.session.flush()
+            self._validate_hot_tour_capacity(tour, len(booking.travelers))
             self._recalculate_total(booking, tour)
             self._record_status(booking, None, "draft", actor_user_id, "Created")
             self.session.commit()
@@ -137,6 +140,7 @@ class BookingService:
 
             if "tour_id" in values:
                 tour = self._active_tour(values["tour_id"])
+                self._validate_tour_owner(tour, booking.organizer_client_id)
                 booking.tour_id = tour.id
             else:
                 tour = self._active_tour(booking.tour_id)
@@ -172,10 +176,11 @@ class BookingService:
                 )
             if len(booking.travelers) >= 100:
                 raise InvalidStateError("A booking cannot contain more than 100 travelers")
+            tour = self._active_tour(booking.tour_id)
+            self._validate_hot_tour_capacity(tour, len(booking.travelers) + 1)
             if booking.current_step == "tour":
                 booking.current_step = "travelers"
             booking.travelers.append(BookingTraveler(client_id=client_id))
-            tour = self._active_tour(booking.tour_id)
             self._recalculate_total(booking, tour)
             self.session.commit()
             return self._get_sync(booking.id)
@@ -505,7 +510,24 @@ class BookingService:
             raise NotFoundError(f"Tour with id {tour_id} was not found")
         if not tour.is_active:
             raise InvalidStateError(f"Tour with id {tour_id} is not available")
+        if tour.type == "hot" and tour.hot_until < date.today():
+            raise InvalidStateError(f"Hot tour with id {tour_id} has expired")
         return tour
+
+    def _validate_tour_owner(self, tour: Tour, organizer_client_id: int) -> None:
+        if tour.type == "custom" and tour.client_id != organizer_client_id:
+            raise InvalidStateError(
+                "Only the owner of a custom tour can organize its booking"
+            )
+
+    def _validate_hot_tour_capacity(self, tour: Tour, traveler_count: int) -> None:
+        if tour.type != "hot":
+            return
+        seats_available = TourRepository(self.session).seats_available(tour)
+        if seats_available is not None and traveler_count > seats_available:
+            raise InvalidStateError(
+                f"Only {seats_available} seats are currently available"
+            )
 
     def _recalculate_total(self, booking: Booking, tour: Tour) -> None:
         traveler_count = len(booking.travelers)

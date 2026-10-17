@@ -15,12 +15,14 @@ from app.api.bookings import router as bookings_router
 from app.core.dependencies import get_db
 from app.core.security import get_current_user
 from app.db.tables import Base
+from app.models.booking_model import Booking, BookingTraveler
 from app.models.client_model import Client
 from app.models.country_model import Country
 from app.models.hotel_model import Hotel
-from app.models.tour_model import Tour
+from app.models.tour_model import Tour, TourLeg
 from app.models.user_model import User, UserRole
 from app.services.booking_service import BookingService
+from app.repositories.tour_repository import TourRepository
 
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
@@ -47,6 +49,12 @@ def session() -> Generator[Session, None, None]:
             duration_days=7,
             base_price=Decimal("125.50"),
             is_active=True,
+            type="hot",
+            client_id=None,
+            seats_total=10,
+            hot_until=date.today() + timedelta(days=7),
+            start_date=date.today() + timedelta(days=30),
+            end_date=date.today() + timedelta(days=37),
         )
     )
     testing_session.add_all(
@@ -723,3 +731,136 @@ def test_hotel_booking_rejects_client_price_or_status_and_non_draft(
         },
     )
     assert unavailable_state.status_code == 409
+
+
+def test_custom_tour_owner_and_expired_hot_tour_rules(
+    client: TestClient, session: Session
+) -> None:
+    organizer = session.query(Client).filter_by(passport="ORG-1").one()
+    other_client_id = traveler_id(session)
+    country_id = session.query(Country).one().id
+    start = date.today() + timedelta(days=30)
+    custom_tour = Tour(
+        name="Private tour",
+        country_id=country_id,
+        duration_days=3,
+        base_price=Decimal("100.00"),
+        is_active=True,
+        type="custom",
+        client_id=organizer.id,
+        seats_total=None,
+        hot_until=None,
+        start_date=start,
+        end_date=start + timedelta(days=3),
+    )
+    session.add(custom_tour)
+    session.commit()
+    custom_payload = {
+        "organizer_client_id": organizer.id,
+        "tour_id": custom_tour.id,
+        "traveler_ids": [],
+    }
+    assert client.post(
+        "/bookings", headers=headers(), json=custom_payload
+    ).status_code == 201
+    assert client.post(
+        "/bookings",
+        headers=headers(),
+        json={**custom_payload, "organizer_client_id": other_client_id},
+    ).status_code == 409
+
+    hot_tour = session.query(Tour).filter_by(type="hot").one()
+    hot_tour.hot_until = date.today() - timedelta(days=1)
+    session.commit()
+    hot_payload = {
+        "organizer_client_id": organizer.id,
+        "tour_id": hot_tour.id,
+        "traveler_ids": [],
+    }
+    assert client.post(
+        "/bookings", headers=headers(), json=hot_payload
+    ).status_code == 409
+
+
+def test_hot_tour_seat_counting_and_traveler_capacity(
+    client: TestClient, session: Session
+) -> None:
+    tour = session.query(Tour).one()
+    tour.seats_total = 10
+    organizer_id = session.query(Client).filter_by(passport="ORG-1").one().id
+    traveler_ids = [
+        traveler_id(session, "TRV-2"),
+        traveler_id(session, "TRV-3"),
+    ]
+    for booking_status in ("draft", "awaiting_payment", "confirmed", "completed"):
+        booking = Booking(
+            organizer_client_id=organizer_id,
+            tour_id=tour.id,
+            status=booking_status,
+            current_step="tour",
+            total_price=Decimal("0.00"),
+            currency="RUB",
+        )
+        booking.travelers.append(
+            BookingTraveler(client_id=traveler_ids[0 if booking_status == "draft" else 1])
+        )
+        session.add(booking)
+    session.commit()
+    assert TourRepository(session).seats_available(tour) == 7
+
+    tour.seats_total = 1
+    existing = Booking(
+        organizer_client_id=organizer_id,
+        tour_id=tour.id,
+        status="confirmed",
+        current_step="tour",
+        total_price=Decimal("0.00"),
+        currency="RUB",
+    )
+    existing.travelers.append(BookingTraveler(client_id=traveler_ids[0]))
+    session.add(existing)
+    session.commit()
+    created = client.post(
+        "/bookings", headers=headers(), json=payload(session)
+    )
+    assert created.status_code == 201
+    assert client.post(
+        f"/bookings/{created.json()['id']}/travelers",
+        headers=headers(),
+        json={"client_id": traveler_ids[1]},
+    ).status_code == 409
+
+
+def test_hotel_location_warning_for_tour_stop_mismatch(
+    client: TestClient, session: Session
+) -> None:
+    tour = session.query(Tour).one()
+    country_id = session.query(Country).one().id
+    session.add(
+        TourLeg(
+            tour_id=tour.id,
+            position=1,
+            country_id=country_id,
+            city="Jasper",
+            arrive_date=date(2026, 12, 10),
+            depart_date=date(2026, 12, 20),
+        )
+    )
+    session.commit()
+    hotel = create_hotel(session)
+    booking = client.post(
+        "/bookings",
+        headers=headers(),
+        json=booking_with_tour_dates(session, [traveler_id(session)]),
+    ).json()
+    added = client.post(
+        f"/bookings/{booking['id']}/hotels",
+        headers=headers(),
+        json={
+            "hotel_id": hotel.id,
+            "check_in": "2026-12-10",
+            "check_out": "2026-12-12",
+        },
+    )
+    assert added.status_code == 200
+    assert any("location does not match" in warning for warning in added.json()["warnings"])

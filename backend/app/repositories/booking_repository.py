@@ -7,6 +7,7 @@ from app.models.booking_model import (
     BookingStatusHistory,
     BookingTraveler,
 )
+from app.models.tour_model import Tour
 from app.repositories.base import BaseRepository
 
 
@@ -17,7 +18,11 @@ class BookingRepository(BaseRepository[Booking]):
     def get(self, booking_id: int) -> Booking | None:
         statement = (
             select(Booking)
-            .options(selectinload(Booking.travelers), selectinload(Booking.items))
+            .options(
+                selectinload(Booking.travelers),
+                selectinload(Booking.items).selectinload(BookingItem.hotel),
+                selectinload(Booking.tour).selectinload(Tour.legs),
+            )
             .where(Booking.id == booking_id)
         )
         return self.session.scalars(statement).one_or_none()
@@ -25,7 +30,11 @@ class BookingRepository(BaseRepository[Booking]):
     def get_for_update(self, booking_id: int) -> Booking | None:
         statement = (
             select(Booking)
-            .options(selectinload(Booking.travelers), selectinload(Booking.items))
+            .options(
+                selectinload(Booking.travelers),
+                selectinload(Booking.items).selectinload(BookingItem.hotel),
+                selectinload(Booking.tour).selectinload(Tour.legs),
+            )
             .where(Booking.id == booking_id)
             .with_hint(Booking, "WITH (UPDLOCK, ROWLOCK)", dialect_name="mssql")
         )
@@ -40,7 +49,9 @@ class BookingRepository(BaseRepository[Booking]):
         limit: int = 100,
     ) -> list[Booking]:
         statement = select(Booking).options(
-            selectinload(Booking.travelers), selectinload(Booking.items)
+            selectinload(Booking.travelers),
+            selectinload(Booking.items).selectinload(BookingItem.hotel),
+            selectinload(Booking.tour).selectinload(Tour.legs),
         )
         if status is not None:
             statement = statement.where(Booking.status == status)

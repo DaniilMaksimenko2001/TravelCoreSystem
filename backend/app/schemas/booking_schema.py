@@ -6,7 +6,6 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    computed_field,
     field_serializer,
     field_validator,
     model_validator,
@@ -169,25 +168,7 @@ class BookingRead(BaseModel):
     resume_count: int
     travelers: list[BookingTravelerRead]
     items: list[BookingItemRead]
-
-    @computed_field
-    @property
-    def warnings(self) -> list[str]:
-        stays = sorted(
-            (
-                item.check_in,
-                item.check_out,
-            )
-            for item in self.items
-            if item.item_type == "hotel"
-            and item.check_in is not None
-            and item.check_out is not None
-        )
-        return [
-            f"Gap between hotel stays: {previous[1]} to {following[0]}."
-            for previous, following in zip(stays, stays[1:])
-            if following[0] > previous[1]
-        ]
+    warnings: list[str] = Field(default_factory=list)
 
     @field_serializer("total_price", when_used="json")
     def serialize_total_price(self, value: Decimal) -> str:

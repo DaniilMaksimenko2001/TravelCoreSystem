@@ -10,6 +10,7 @@ def register_models() -> None:
     from app.models.country_model import Country
     from app.models.hotel_model import Hotel
     from app.models.tour_model import Tour
+    from app.models.tour_model import TourLeg
     from app.models.user_model import User
     from app.models.booking_model import (
         Booking,
@@ -23,6 +24,7 @@ def register_models() -> None:
         Country,
         Hotel,
         Tour,
+        TourLeg,
         User,
         Booking,
         BookingItem,
