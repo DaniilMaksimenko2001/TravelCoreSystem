@@ -1,0 +1,86 @@
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Text.Json;
+using TravelCoreClient.Models;
+
+namespace TravelCoreClient.Services
+{
+    public static class BookingWizardService
+    {
+        public static Task<List<BookingTourDto>> GetToursAsync() =>
+            GetAsync<List<BookingTourDto>>("tours?is_active=true&limit=100");
+
+        public static async Task<List<BookingHotelDto>> GetHotelsAsync(int countryId)
+        {
+            var page = await GetAsync<BookingHotelPageDto>(
+                $"hotels?page=1&size=100&country_id={countryId}&is_active=true");
+            return page.Items;
+        }
+
+        public static Task<FlightSearchResponseDto> SearchFlightsAsync(
+            FlightSearchRequestDto request) =>
+            PostAsync<FlightSearchRequestDto, FlightSearchResponseDto>("flights/search", request);
+
+        public static Task<BookingDto> CreateBookingAsync(BookingCreateRequestDto request) =>
+            PostAsync<BookingCreateRequestDto, BookingDto>("bookings", request);
+
+        public static Task<BookingDto> GetBookingAsync(int bookingId) =>
+            GetAsync<BookingDto>($"bookings/{bookingId}");
+
+        public static Task<BookingDto> AddHotelAsync(
+            int bookingId, BookingHotelRequestDto request) =>
+            PostAsync<BookingHotelRequestDto, BookingDto>(
+                $"bookings/{bookingId}/hotels", request);
+
+        public static Task<BookingDto> AddFlightAsync(
+            int bookingId, BookingFlightRequestDto request) =>
+            PostAsync<BookingFlightRequestDto, BookingDto>(
+                $"bookings/{bookingId}/flights", request);
+
+        public static Task<BookingDto> SetBookingStepAsync(
+            int bookingId, string step) =>
+            PutAsync<BookingStepRequestDto, BookingDto>(
+                $"bookings/{bookingId}",
+                new BookingStepRequestDto { CurrentStep = step });
+
+        public static Task<PaymentOperationDto> CreateTestPaymentAsync(
+            int bookingId, string idempotencyKey) =>
+            PostAsync<PaymentCreateRequestDto, PaymentOperationDto>(
+                $"bookings/{bookingId}/payments",
+                new PaymentCreateRequestDto { IdempotencyKey = idempotencyKey });
+
+        public static Task<PaymentOperationDto> ProcessTestPaymentAsync(
+            int paymentId, TestPaymentResultRequestDto request) =>
+            PostAsync<TestPaymentResultRequestDto, PaymentOperationDto>(
+                $"payments/{paymentId}/test-result", request);
+
+        private static async Task<T> GetAsync<T>(string url)
+        {
+            using var response = await ApiClient.Http.GetAsync(url);
+            await ApiErrors.ThrowIfErrorAsync(response);
+            return await ReadResponseAsync<T>(response);
+        }
+
+        private static async Task<TResponse> PostAsync<TRequest, TResponse>(
+            string url, TRequest request)
+        {
+            using var response = await ApiClient.Http.PostAsJsonAsync(url, request);
+            await ApiErrors.ThrowIfErrorAsync(response);
+            return await ReadResponseAsync<TResponse>(response);
+        }
+
+        private static async Task<TResponse> PutAsync<TRequest, TResponse>(
+            string url, TRequest request)
+        {
+            using var response = await ApiClient.Http.PutAsJsonAsync(url, request);
+            await ApiErrors.ThrowIfErrorAsync(response);
+            return await ReadResponseAsync<TResponse>(response);
+        }
+
+        private static async Task<T> ReadResponseAsync<T>(HttpResponseMessage response)
+        {
+            return await response.Content.ReadFromJsonAsync<T>()
+                ?? throw new JsonException("The server returned an empty response.");
+        }
+    }
+}
