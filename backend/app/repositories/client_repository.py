@@ -1,25 +1,18 @@
 from sqlalchemy import select
-from app.db.database import SessionLocal
+from sqlalchemy.orm import Session
+
 from app.models.client_model import Client
+from app.repositories.base import BaseRepository
 
-def create_client(name: str, surname: str, email: str, phone: str, passport: str):
-    with SessionLocal() as session:
-        client = Client(name=name, surname=surname, email=email, phone=phone, passport=passport)
-        session.add(client)
-        session.commit()
-        session.refresh(client)
-        return client
 
-def get_clients():
-    with SessionLocal() as session:
-        stmt = select(Client)
-        return session.scalars(stmt).all()
+class ClientRepository(BaseRepository[Client]):
+    def __init__(self, session: Session) -> None:
+        super().__init__(session, Client)
 
-def delete_client(client_id: int):
-    with SessionLocal() as session:
-        client = session.get(Client, client_id)
-        if client:
-            session.delete(client)
-            session.commit()
-            return True
-        return False
+    def get_by_passport(self, passport: str) -> Client | None:
+        statement = select(Client).where(Client.passport == passport)
+        return self.session.scalars(statement).one_or_none()
+
+    def get_all(self) -> list[Client]:
+        statement = select(Client).order_by(Client.id)
+        return list(self.session.scalars(statement).all())

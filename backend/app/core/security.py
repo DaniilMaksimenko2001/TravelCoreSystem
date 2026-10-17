@@ -1,22 +1,25 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 
+from app.core.settings import settings
 from app.models.user_model import UserRole
 from app.repositories.user_repository import get_user_by_id
-
-
-SECRET_KEY = "your-secret-key"
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+
+
+def _get_jwt_secret() -> str:
+    secret = settings.jwt_secret_key
+    if secret is None:
+        raise RuntimeError("TRAVELCORE_JWT_SECRET_KEY is not configured")
+    return secret.get_secret_value() if hasattr(secret, "get_secret_value") else str(secret)
 
 
 def hash_password(password: str) -> str:
@@ -28,22 +31,31 @@ def verify_password(password: str, password_hash: str) -> bool:
 
 
 def create_access_token(user_id: int, username: str, role: UserRole) -> str:
-    expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    secret = _get_jwt_secret()
+    expire = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes)
 
     payload = {
         "sub": str(user_id),
         "username": username,
         "role": role.value,
-        "exp": expire
+        "exp": expire.timestamp(),
     }
 
-    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+    return jwt.encode(payload, secret, algorithm=settings.jwt_algorithm)
 
 
 def decode_access_token(token: str) -> dict | None:
+    secret = settings.jwt_secret_key
+    if secret is None:
+        return None
+
     try:
-        return jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-    except JWTError:
+        return jwt.decode(
+            token,
+            secret.get_secret_value() if hasattr(secret, "get_secret_value") else str(secret),
+            algorithms=[settings.jwt_algorithm],
+        )
+    except (JWTError, TypeError, ValueError):
         return None
 
 
