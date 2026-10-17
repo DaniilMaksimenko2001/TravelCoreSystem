@@ -2,11 +2,12 @@ import asyncio
 import hashlib
 import json
 import logging
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
 import httpx
+from jose import JWTError, jwt
 from pydantic import SecretStr
 
 from app.core.settings import Settings, settings
@@ -96,6 +97,7 @@ class FlightService:
         configuration: Settings = settings,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
+        self.configuration = configuration
         self.duffel_token = _secret_value(configuration.duffel_access_token)
         self.travelpayouts_token = _secret_value(configuration.travelpayouts_token)
         self.transport = transport
@@ -159,11 +161,44 @@ class FlightService:
             )
         offers.sort(key=lambda offer: self._sort_key(offer, request))
         offers = offers[: request.limit]
+        for offer in offers:
+            offer.selection_token = self._create_selection_token(offer)
         return FlightSearchResponse(
             offers=offers,
             providers=statuses,
             warnings=response_warnings,
         )
+
+    def _create_selection_token(self, offer: FlightOffer) -> str | None:
+        secret = _secret_value(self.configuration.jwt_secret_key)
+        if secret is None:
+            return None
+        payload = {
+            "purpose": "flight-offer-selection",
+            "offer": offer.model_dump(mode="json", exclude={"selection_token"}),
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=15),
+        }
+        return jwt.encode(payload, secret, algorithm=self.configuration.jwt_algorithm)
+
+    def resolve_selection_token(self, token: str) -> FlightOffer:
+        secret = _secret_value(self.configuration.jwt_secret_key)
+        if secret is None:
+            raise ValueError("Flight offer selection is unavailable")
+        if not token or len(token) > 20000:
+            raise ValueError("Invalid flight offer selection token")
+        try:
+            payload = jwt.decode(
+                token,
+                secret,
+                algorithms=[self.configuration.jwt_algorithm],
+            )
+            if payload.get("purpose") != "flight-offer-selection":
+                raise ValueError("Invalid flight offer selection token")
+            offer = FlightOffer.model_validate(payload["offer"])
+        except (JWTError, KeyError, TypeError) as exc:
+            raise ValueError("Invalid or expired flight offer selection token") from exc
+        offer.selection_token = None
+        return offer
 
     async def _search_provider(
         self,
@@ -408,11 +443,19 @@ class FlightService:
             currency=currency,
             total_price=amount,
             price_scope="all_passengers",
+            passenger_count=(
+                request.adults + request.children + request.infants
+            ),
             received_at=datetime.now(timezone.utc),
             expires_at=expires_at,
             is_test=bool(self.duffel_token and self.duffel_token.startswith("duffel_test_")),
             price_check_status="expired" if _expired(expires_at) else "not_checked",
-            warnings=warnings,
+            warnings=warnings
+            + (
+                ["The flight price and availability have not been rechecked."]
+                if not _expired(expires_at)
+                else []
+            ),
         )
 
     async def _search_travelpayouts(
@@ -542,9 +585,7 @@ class FlightService:
                 "carrier": carrier,
                 "flight_number": raw.get("flight_number"),
                 "transfers": transfers,
-                "price": str(amount),
                 "currency": currency,
-                "found_at": found_at.isoformat() if found_at else None,
             },
             sort_keys=True,
         )
@@ -565,6 +606,7 @@ class FlightService:
             currency=currency,
             total_price=amount,
             price_scope="single_adult",
+            passenger_count=1,
             received_at=datetime.now(timezone.utc),
             source_found_at=found_at,
             expires_at=None,

@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -13,6 +14,18 @@ class Settings(BaseSettings):
     travelpayouts_token: SecretStr | None = Field(
         default=None,
         alias="TRAVELPAYOUTS_TOKEN",
+    )
+    visa_documents_dir: Path = Field(
+        default_factory=lambda: Path.home() / ".travelcore" / "visa-documents",
+        alias="TRAVELCORE_VISA_DOCUMENTS_DIR",
+    )
+    payments_test_mode: bool = Field(
+        default=False,
+        alias="TRAVELCORE_PAYMENTS_TEST_MODE",
+    )
+    flights_test_mode: bool = Field(
+        default=False,
+        alias="TRAVELCORE_FLIGHTS_TEST_MODE",
     )
     jwt_secret_key: SecretStr | None = Field(
         default=None,

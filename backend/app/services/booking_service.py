@@ -1,7 +1,9 @@
 from datetime import date, datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
+import json
 
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -11,6 +13,7 @@ from app.core.exceptions import (
     NotFoundError,
     PriceChangedError,
 )
+from app.core.settings import settings
 from app.models.booking_model import (
     Booking,
     BookingItem,
@@ -19,17 +22,22 @@ from app.models.booking_model import (
 )
 from app.models.client_model import Client
 from app.models.hotel_model import Hotel
+from app.models.payment_model import BookingCancellation, CancellationRule
 from app.models.tour_model import Tour
+from app.models.visa_model import VisaCase
 from app.repositories.booking_repository import BookingRepository
+from app.repositories.payment_repository import PaymentRepository
 from app.repositories.tour_repository import TourRepository
 from app.schemas.booking_schema import (
     BookingCancel,
     BookingCreate,
+    BookingFlightCreate,
     BookingHotelCreate,
     BookingResume,
     BookingStep,
     BookingUpdate,
 )
+from app.schemas.flight_schema import FlightOffer
 
 
 MONEY_QUANTUM = Decimal("0.01")
@@ -44,6 +52,7 @@ def utcnow_naive() -> datetime:
 class BookingService:
     def __init__(self, session: Session) -> None:
         self.repository = BookingRepository(session)
+        self.payment_repository = PaymentRepository(session)
         self.session = session
 
     async def list(
@@ -131,6 +140,10 @@ class BookingService:
         try:
             booking = self._require_editable_draft(booking_id)
             values = data.model_dump(exclude_unset=True)
+            if {"tour_id", "departure_date", "return_date"}.intersection(values) and self._has_flights(booking):
+                raise InvalidStateError(
+                    "Remove selected flight offers before changing the tour or travel dates"
+                )
             new_departure = values.get("departure_date", booking.departure_date)
             new_return = values.get("return_date", booking.return_date)
             self._validate_dates(new_departure, new_return)
@@ -148,6 +161,16 @@ class BookingService:
             if "current_step" in values:
                 next_step = values["current_step"].value
                 self._validate_step_transition(booking.current_step, next_step)
+                if next_step == BookingStep.PAYMENT.value:
+                    if self._has_unverified_flights(booking):
+                        raise InvalidStateError(
+                            "Flight prices are unverified; payment requires a verified offer "
+                            "or a signed test snapshot with TRAVELCORE_FLIGHTS_TEST_MODE=true"
+                        )
+                    if not self._payment_visa_clearance_satisfied(booking):
+                        raise InvalidStateError(
+                            "A required visa case must be approved before payment"
+                        )
                 booking.current_step = next_step
             if "departure_date" in values:
                 booking.departure_date = values["departure_date"]
@@ -169,6 +192,10 @@ class BookingService:
     def _add_traveler_sync(self, booking_id: int, client_id: int) -> Booking:
         try:
             booking = self._require_editable_draft(booking_id)
+            if self._has_flights(booking):
+                raise InvalidStateError(
+                    "Remove selected flight offers before changing the traveler list"
+                )
             self._require_client(client_id)
             if self.repository.get_traveler(booking_id, client_id) is not None:
                 raise AlreadyExistsError(
@@ -201,6 +228,10 @@ class BookingService:
     def _remove_traveler_sync(self, booking_id: int, client_id: int) -> Booking:
         try:
             booking = self._require_editable_draft(booking_id)
+            if self._has_flights(booking):
+                raise InvalidStateError(
+                    "Remove selected flight offers before changing the traveler list"
+                )
             traveler = self.repository.get_traveler(booking_id, client_id)
             if traveler is None:
                 raise NotFoundError(
@@ -348,6 +379,236 @@ class BookingService:
             self.session.rollback()
             raise
 
+    async def add_flight(
+        self,
+        booking_id: int,
+        offer: FlightOffer,
+        confirm_price_change: bool,
+        actor_user_id: int | None,
+    ) -> Booking:
+        return await run_in_threadpool(
+            self._add_flight_sync,
+            booking_id,
+            offer,
+            confirm_price_change,
+            actor_user_id,
+        )
+
+    def _add_flight_sync(
+        self,
+        booking_id: int,
+        offer: FlightOffer,
+        confirm_price_change: bool,
+        actor_user_id: int | None,
+    ) -> Booking:
+        try:
+            booking = self._require_editable_draft(booking_id)
+            expires_at = offer.expires_at
+            if expires_at is not None and expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=timezone.utc)
+            if offer.price_check_status == "expired" or (
+                expires_at is not None and expires_at <= datetime.now(timezone.utc)
+            ):
+                raise InvalidStateError(
+                    "The selected flight offer has expired; search again"
+                )
+            if offer.currency != booking.currency:
+                raise InvalidStateError(
+                    f"Flight currency {offer.currency} does not match booking currency "
+                    f"{booking.currency}; currency conversion is not supported"
+                )
+            if offer.total_price <= 0:
+                raise InvalidStateError("The selected flight price must be positive")
+            if (
+                len(offer.currency) != 3
+                or not offer.currency.isascii()
+                or not offer.currency.isalpha()
+                or not offer.currency.isupper()
+            ):
+                raise InvalidStateError("The selected flight currency is invalid")
+            if offer.passenger_count != len(booking.travelers):
+                raise InvalidStateError(
+                    "The flight offer passenger count must match the booking travelers"
+                )
+
+            matching_item = None
+            matching_offer = None
+            for item in booking.items:
+                if item.item_type != "flight" or not item.flight_snapshot:
+                    continue
+                saved_offer = FlightOffer.model_validate_json(item.flight_snapshot)
+                if (
+                    saved_offer.provider == offer.provider
+                    and (
+                        saved_offer.offer_id == offer.offer_id
+                        or self._same_flight_selection(saved_offer, offer)
+                    )
+                ):
+                    matching_item = item
+                    matching_offer = saved_offer
+                    break
+
+            snapshot = json.dumps(
+                offer.model_dump(mode="json", exclude={"selection_token"}),
+                separators=(",", ":"),
+                sort_keys=True,
+            )
+            if matching_item is not None and matching_offer is not None:
+                if (
+                    matching_offer.total_price == offer.total_price
+                    and matching_offer.currency == offer.currency
+                ):
+                    raise AlreadyExistsError(
+                        "This flight offer is already selected for the booking"
+                    )
+                if not confirm_price_change:
+                    raise PriceChangedError(
+                        matching_offer.total_price, offer.total_price
+                    )
+                matching_item.description = self._flight_description(offer)
+                matching_item.quantity = 1
+                matching_item.unit_price = offer.total_price
+                matching_item.line_total = offer.total_price
+                matching_item.currency = offer.currency
+                matching_item.flight_snapshot = snapshot
+                event = (
+                    f"Flight price updated: item_id={matching_item.id}, "
+                    f"provider={offer.provider}, offer_id={offer.offer_id}, "
+                    f"previous_price={matching_offer.total_price} "
+                    f"{matching_offer.currency}, new_price={offer.total_price} "
+                    f"{offer.currency}; user confirmed the new price"
+                )
+            else:
+                item = BookingItem(
+                    booking_id=booking.id,
+                    item_type="flight",
+                    description=self._flight_description(offer),
+                    reference_id=None,
+                    quantity=1,
+                    unit_price=offer.total_price,
+                    line_total=offer.total_price,
+                    currency=offer.currency,
+                    flight_snapshot=snapshot,
+                )
+                booking.items.append(item)
+                self.session.flush()
+                event = (
+                    f"Flight added: item_id={item.id}, provider={offer.provider}, "
+                    f"offer_id={offer.offer_id}, price={offer.total_price} "
+                    f"{offer.currency}, passengers={offer.passenger_count}, "
+                    f"price_check_status={offer.price_check_status}, "
+                    f"cached={offer.is_cached}"
+                )
+
+            self._recalculate_total(booking, self._active_tour(booking.tour_id))
+            self._record_status(
+                booking, booking.status, booking.status, actor_user_id, event
+            )
+            self.session.commit()
+            return self._get_sync(booking_id)
+        except Exception:
+            self.session.rollback()
+            raise
+
+    async def remove_flight(
+        self,
+        booking_id: int,
+        item_id: int,
+        actor_user_id: int | None,
+    ) -> Booking:
+        return await run_in_threadpool(
+            self._remove_flight_sync, booking_id, item_id, actor_user_id
+        )
+
+    def _remove_flight_sync(
+        self,
+        booking_id: int,
+        item_id: int,
+        actor_user_id: int | None,
+    ) -> Booking:
+        try:
+            booking = self._require_editable_draft(booking_id)
+            item = next(
+                (
+                    candidate
+                    for candidate in booking.items
+                    if candidate.id == item_id and candidate.item_type == "flight"
+                ),
+                None,
+            )
+            if item is None:
+                raise NotFoundError(
+                    f"Flight item with id {item_id} was not found in booking {booking_id}"
+                )
+            offer = FlightOffer.model_validate_json(item.flight_snapshot or "")
+            event = (
+                f"Flight removed: item_id={item.id}, provider={offer.provider}, "
+                f"offer_id={offer.offer_id}, price={item.line_total} {item.currency}"
+            )
+            booking.items.remove(item)
+            self.session.flush()
+            self._recalculate_total(booking, self._active_tour(booking.tour_id))
+            self._record_status(
+                booking, booking.status, booking.status, actor_user_id, event
+            )
+            self.session.commit()
+            return self._get_sync(booking_id)
+        except Exception:
+            self.session.rollback()
+            raise
+
+    async def flights(self, booking_id: int) -> list[BookingItem]:
+        return await run_in_threadpool(self._flights_sync, booking_id)
+
+    def _flights_sync(self, booking_id: int) -> list[BookingItem]:
+        self._require_booking(booking_id, lock=False)
+        return [
+            item
+            for item in self.repository.get_items(booking_id)
+            if item.item_type == "flight"
+        ]
+
+    @staticmethod
+    def _flight_description(offer: FlightOffer) -> str:
+        itinerary = offer.itineraries[0] if offer.itineraries else None
+        route = (
+            f"{itinerary.origin or '?'}-{itinerary.destination or '?'}"
+            if itinerary is not None
+            else "route unavailable"
+        )
+        return f"{offer.carrier or offer.provider}: {route}"
+
+    @staticmethod
+    def _same_flight_selection(saved: FlightOffer, incoming: FlightOffer) -> bool:
+        def itinerary_identity(offer: FlightOffer) -> tuple[tuple[object, ...], ...]:
+            return tuple(
+                tuple(
+                    (
+                        segment.origin,
+                        segment.destination,
+                        segment.departure_at,
+                        segment.arrival_at,
+                        segment.carrier,
+                        segment.flight_number,
+                    )
+                    for segment in itinerary.segments
+                )
+                or (
+                    itinerary.origin,
+                    itinerary.destination,
+                    itinerary.departure_date,
+                    itinerary.return_date,
+                    offer.carrier,
+                    tuple(offer.flight_numbers),
+                )
+                for itinerary in offer.itineraries
+            )
+
+        return (
+            bool(saved.itineraries)
+            and itinerary_identity(saved) == itinerary_identity(incoming)
+        )
+
     async def suspend(
         self,
         booking_id: int,
@@ -422,7 +683,9 @@ class BookingService:
 
             if not self._visa_clearance_satisfied(booking):
                 raise InvalidStateError(
-                    "Visa review is not complete; the booking cannot be resumed yet"
+                    "Visa review is not complete: requirement decisions or approvals "
+                    "are incomplete; "
+                    "the booking cannot be resumed yet"
                 )
 
             old_status = booking.status
@@ -464,21 +727,184 @@ class BookingService:
     ) -> Booking:
         try:
             booking = self._require_booking(booking_id)
-            if booking.status not in {"draft", "visa_pending", "awaiting_payment"}:
+            existing = self.payment_repository.get_cancellation(booking_id)
+            if booking.status == "cancelled":
+                if existing is not None:
+                    return booking
+                raise InvalidStateError(
+                    "The booking was cancelled without a cancellation record"
+                )
+            if booking.status not in {
+                "draft",
+                "visa_pending",
+                "awaiting_payment",
+                "confirmed",
+            }:
                 raise InvalidStateError(
                     f"Cannot cancel a booking in status '{booking.status}'"
+                )
+            if existing is not None:
+                raise InvalidStateError(
+                    "A cancellation record already exists for this booking"
+                )
+
+            payments = self.payment_repository.list_for_booking_for_update(
+                booking_id
+            )
+            refunds = self.payment_repository.list_refunds_for_booking(
+                booking_id, for_update=True
+            )
+            if any(
+                refund.status in {"pending", "approved", "recorded"}
+                for refund in refunds
+            ):
+                raise InvalidStateError(
+                    "An active refund operation conflicts with cancellation"
+                )
+            for payment in payments:
+                if payment.status == "pending":
+                    raise InvalidStateError(
+                        "A payment attempt is still pending; resolve it before cancelling"
+                    )
+                if payment.requires_manual_review:
+                    raise InvalidStateError(
+                        "A payment requires manual review; resolve it before cancelling"
+                    )
+                if payment.status in {
+                    "refund_pending",
+                    "refunded",
+                    "partially_refunded",
+                }:
+                    raise InvalidStateError(
+                        "A refund operation already exists; resolve it before cancelling"
+                    )
+                if payment.status == "succeeded" and booking.status != "confirmed":
+                    raise InvalidStateError(
+                        "A successful payment conflicts with the booking status; "
+                        "manual review is required"
+                    )
+            has_successful_payment = any(
+                payment.status == "succeeded" for payment in payments
+            )
+            applicable_rule = self._cancellation_rule_for(booking)
+            if applicable_rule is not None and not applicable_rule.is_cancellation_allowed:
+                raise InvalidStateError(
+                    "The applicable cancellation rule does not permit cancellation"
+                )
+            if (
+                applicable_rule is not None
+                and applicable_rule.fixed_retention_amount is not None
+                and applicable_rule.fixed_currency != booking.currency
+            ):
+                raise InvalidStateError(
+                    "Cancellation retention currency does not match the booking"
+                )
+            successful_payments = [
+                payment for payment in payments if payment.status == "succeeded"
+            ]
+            if successful_payments and any(
+                payment.currency != booking.currency
+                for payment in successful_payments
+            ):
+                raise InvalidStateError(
+                    "Successful payment currency does not match the booking"
+                )
+            if (
+                successful_payments
+                and applicable_rule is not None
+                and applicable_rule.fixed_retention_amount is not None
+                and applicable_rule.fixed_retention_amount
+                > sum(
+                    (payment.amount for payment in successful_payments),
+                    Decimal("0.00"),
+                )
+            ):
+                raise InvalidStateError(
+                    "Cancellation retention exceeds the successful payment total"
                 )
             old_status = booking.status
             booking.status = "cancelled"
             booking.suspended_from_status = None
+            cancellation = BookingCancellation(
+                booking_id=booking.id,
+                original_status=old_status,
+                reason=reason,
+                requested_by_user_id=actor_user_id,
+                cancellation_rule_id=(
+                    applicable_rule.id if applicable_rule is not None else None
+                ),
+                refund_requires_manual_review=(
+                    has_successful_payment and applicable_rule is None
+                ),
+            )
+            self.session.add(cancellation)
+            self.session.flush()
             self._record_status(
-                booking, old_status, "cancelled", actor_user_id, reason
+                booking,
+                old_status,
+                "cancelled",
+                actor_user_id,
+                f"Cancellation {cancellation.id} recorded. {reason or ''}".strip(),
             )
             self.session.commit()
             return self._get_sync(booking.id)
         except Exception:
             self.session.rollback()
             raise
+
+    def _cancellation_rule_for(self, booking: Booking) -> CancellationRule | None:
+        today = date.today()
+        days_before_departure = (
+            (booking.departure_date - today).days
+            if booking.departure_date is not None
+            else None
+        )
+        applicable = []
+        for rule in self.payment_repository.get_applicable_rules(
+            booking.id, booking.tour_id
+        ):
+            if rule.valid_from is not None and rule.valid_from > today:
+                continue
+            if rule.valid_until is not None and rule.valid_until < today:
+                continue
+            if (
+                rule.days_before_departure_min is not None
+                and (
+                    days_before_departure is None
+                    or days_before_departure < rule.days_before_departure_min
+                )
+            ):
+                continue
+            if (
+                rule.days_before_departure_max is not None
+                and (
+                    days_before_departure is None
+                    or days_before_departure > rule.days_before_departure_max
+                )
+            ):
+                continue
+            applicable.append(rule)
+        booking_rules = [rule for rule in applicable if rule.booking_id == booking.id]
+        if booking_rules:
+            applicable = booking_rules
+        if len(applicable) > 1:
+            raise InvalidStateError(
+                "Multiple cancellation rules apply; resolve the rule configuration"
+            )
+        return applicable[0] if applicable else None
+
+    async def cancellation(self, booking_id: int) -> BookingCancellation:
+        return await run_in_threadpool(self._cancellation_sync, booking_id)
+
+    def _cancellation_sync(self, booking_id: int) -> BookingCancellation:
+        if self.repository.get(booking_id) is None:
+            raise NotFoundError(f"Booking with id {booking_id} was not found")
+        cancellation = self.payment_repository.get_cancellation(booking_id)
+        if cancellation is None:
+            raise NotFoundError(
+                f"Cancellation for booking with id {booking_id} was not found"
+            )
+        return cancellation
 
     def _require_booking(self, booking_id: int, *, lock: bool = True) -> Booking:
         booking = (
@@ -560,8 +986,13 @@ class BookingService:
                 tour_item.check_in = None
                 tour_item.check_out = None
                 tour_item.rooms = None
+                tour_item.flight_snapshot = None
         self.session.flush()
         active_items = self.repository.get_items(booking.id)
+        if any(item.currency != booking.currency for item in active_items):
+            raise InvalidStateError(
+                "Booking items use incompatible currencies; currency conversion is not supported"
+            )
         booking.total_price = sum(
             (item.line_total for item in active_items), start=Decimal("0.00")
         ).quantize(MONEY_QUANTUM, rounding=ROUND_HALF_UP)
@@ -616,20 +1047,49 @@ class BookingService:
         self, booking: Booking, tour: Tour
     ) -> Decimal:
         tour_total = self._calculate_price(tour, len(booking.travelers))
-        hotel_total = sum(
+        additional_total = sum(
             (
                 item.line_total
                 for item in booking.items
-                if item.item_type == "hotel"
+                if item.item_type in {"hotel", "flight"}
             ),
             start=Decimal("0.00"),
         )
-        amount = (tour_total + hotel_total).quantize(
+        if any(item.currency != booking.currency for item in booking.items):
+            raise InvalidStateError(
+                "Booking items use incompatible currencies; currency conversion is not supported"
+            )
+        amount = (tour_total + additional_total).quantize(
             MONEY_QUANTUM, rounding=ROUND_HALF_UP
         )
         if amount > MAX_PRICE:
             raise InvalidStateError("The calculated booking price exceeds the limit")
         return amount
+
+    @staticmethod
+    def _has_unverified_flights(booking: Booking) -> bool:
+        for item in booking.items:
+            if item.item_type != "flight":
+                continue
+            offer = FlightOffer.model_validate_json(item.flight_snapshot or "")
+            expiry = offer.expires_at
+            if expiry is not None and expiry.tzinfo is None:
+                expiry = expiry.replace(tzinfo=timezone.utc)
+            if offer.price_check_status == "expired" or (
+                expiry is not None and expiry <= datetime.now(timezone.utc)
+            ):
+                return True
+            test_snapshot_allowed = settings.flights_test_mode and offer.is_test is True
+            externally_verified = (
+                offer.price_check_status == "verified" and not offer.is_cached
+            )
+            if not test_snapshot_allowed and not externally_verified:
+                return True
+        return False
+
+    @staticmethod
+    def _has_flights(booking: Booking) -> bool:
+        return any(item.item_type == "flight" for item in booking.items)
 
     @staticmethod
     def _validate_dates(departure_date: date | None, return_date: date | None) -> None:
@@ -650,10 +1110,55 @@ class BookingService:
         if booking.departure_date and booking.departure_date < date.today():
             raise InvalidStateError("The booking departure date has passed")
 
+    def _visa_clearance_satisfied(self, booking: Booking) -> bool:
+        destinations = self._visa_destination_ids(booking)
+        if not destinations or not booking.travelers:
+            return False
+        cases = self._visa_cases_for_booking(booking.id, destinations)
+        indexed = {
+            (case.booking_traveler_id, case.country_id): case for case in cases
+        }
+        for traveler in booking.travelers:
+            for country_id in destinations:
+                case = indexed.get((traveler.id, country_id))
+                if case is None or case.visa_required is None:
+                    return False
+                if case.visa_required and case.status != "approved":
+                    return False
+        return True
+
+    def _payment_visa_clearance_satisfied(self, booking: Booking) -> bool:
+        destinations = self._visa_destination_ids(booking)
+        if not destinations:
+            return True
+        return all(
+            case.visa_required is not True or case.status == "approved"
+            for case in self._visa_cases_for_booking(booking.id, destinations)
+        )
+
     @staticmethod
-    def _visa_clearance_satisfied(booking: Booking) -> bool:
-        """Remain closed until a trusted visa-case integration is available."""
-        return False
+    def _visa_destination_ids(booking: Booking) -> set[int]:
+        if booking.tour is None:
+            return set()
+        return {booking.tour.country_id} | {
+            leg.country_id for leg in booking.tour.legs
+        }
+
+    def _visa_cases_for_booking(
+        self, booking_id: int, destination_ids: set[int]
+    ) -> list[VisaCase]:
+        statement = (
+            select(VisaCase)
+            .join(
+                BookingTraveler,
+                BookingTraveler.id == VisaCase.booking_traveler_id,
+            )
+            .where(
+                BookingTraveler.booking_id == booking_id,
+                VisaCase.country_id.in_(destination_ids),
+            )
+        )
+        return list(self.session.scalars(statement).all())
 
     def _record_status(
         self,

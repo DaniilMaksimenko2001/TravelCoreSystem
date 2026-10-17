@@ -1,6 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
+import json
 
 from pydantic import (
     BaseModel,
@@ -10,6 +11,8 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+
+from app.schemas.flight_schema import FlightOffer
 
 class BookingStatus(str, Enum):
     DRAFT = "draft"
@@ -120,6 +123,13 @@ class BookingHotelCreate(BaseModel):
         return self
 
 
+class BookingFlightCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    selection_token: str = Field(min_length=1, max_length=20000)
+    confirm_price_change: bool = False
+
+
 class BookingTravelerRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -142,6 +152,14 @@ class BookingItemRead(BaseModel):
     check_in: date | None
     check_out: date | None
     rooms: int | None
+    flight_snapshot: FlightOffer | None = None
+
+    @field_validator("flight_snapshot", mode="before")
+    @classmethod
+    def parse_flight_snapshot(cls, value: object) -> object:
+        if isinstance(value, str):
+            return json.loads(value)
+        return value
 
     @field_serializer("unit_price", "line_total", when_used="json")
     def serialize_money(self, value: Decimal) -> str:
@@ -173,6 +191,20 @@ class BookingRead(BaseModel):
     @field_serializer("total_price", when_used="json")
     def serialize_total_price(self, value: Decimal) -> str:
         return format(value, ".2f")
+
+    @model_validator(mode="after")
+    def describe_unverified_flights(self) -> "BookingRead":
+        warnings = list(self.warnings)
+        for item in self.items:
+            offer = item.flight_snapshot
+            if offer is None:
+                continue
+            if offer.price_check_status != "verified" or offer.is_cached:
+                warnings.append(
+                    f"Flight item {item.id} has an unverified price; availability is not confirmed."
+                )
+        self.warnings = list(dict.fromkeys(warnings))
+        return self
 
 
 class BookingStatusHistoryRead(BaseModel):

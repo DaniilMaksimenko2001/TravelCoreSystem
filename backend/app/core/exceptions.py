@@ -17,3 +17,11 @@ class PriceChangedError(Exception):
         self.previous_price = previous_price
         self.current_price = current_price
         super().__init__("The booking price has changed")
+
+
+class InvalidInputError(Exception):
+    """The request content is invalid for the requested operation."""
+
+
+class DocumentStorageError(Exception):
+    """A private visa document could not be safely stored or retrieved."""

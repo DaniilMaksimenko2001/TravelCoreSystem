@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db, require_role
+from app.core.settings import settings
 from app.core.exceptions import (
     AlreadyExistsError,
     InvalidStateError,
@@ -12,7 +13,9 @@ from app.models.user_model import User
 from app.schemas.booking_schema import (
     BookingCancel,
     BookingCreate,
+    BookingFlightCreate,
     BookingHotelCreate,
+    BookingItemRead,
     BookingRead,
     BookingResume,
     BookingStatus,
@@ -21,7 +24,9 @@ from app.schemas.booking_schema import (
     BookingTravelerCreate,
     BookingUpdate,
 )
+from app.schemas.payment_schema import BookingCancellationRead
 from app.services.booking_service import BookingService
+from app.services.flight_service import FlightService
 
 
 router = APIRouter(prefix="/bookings", tags=["Bookings"])
@@ -188,6 +193,93 @@ async def remove_booking_hotel(
     return BookingRead.model_validate(booking)
 
 
+@router.post(
+    "/{booking_id}/flights",
+    response_model=BookingRead,
+    dependencies=[booking_access],
+)
+async def add_booking_flight(
+    booking_id: int,
+    data: BookingFlightCreate,
+    session: Session = Depends(get_db),
+    user: User = Depends(require_role("admin", "manager")),
+) -> BookingRead:
+    flight_service = FlightService()
+    try:
+        offer = flight_service.resolve_selection_token(data.selection_token)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+    if settings.flights_test_mode:
+        offer.is_test = True
+    else:
+        price_check = await flight_service.recheck_price(
+            offer.provider, offer.offer_id
+        )
+        if (
+            price_check.status == "unsupported"
+            and offer.price_check_status == "not_checked"
+        ):
+            offer.price_check_status = "unsupported"
+    try:
+        booking = await BookingService(session).add_flight(
+            booking_id,
+            offer,
+            data.confirm_price_change,
+            _actor_id(user),
+        )
+    except PriceChangedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "message": str(exc),
+                "price_changed": True,
+                "requires_confirmation": True,
+                "previous_price": format(exc.previous_price, ".2f"),
+                "current_price": format(exc.current_price, ".2f"),
+            },
+        ) from exc
+    except (NotFoundError, AlreadyExistsError, InvalidStateError) as exc:
+        _raise_booking_error(exc)
+    return BookingRead.model_validate(booking)
+
+
+@router.get(
+    "/{booking_id}/flights",
+    response_model=list[BookingItemRead],
+    dependencies=[booking_access],
+)
+async def list_booking_flights(
+    booking_id: int, session: Session = Depends(get_db)
+) -> list[BookingItemRead]:
+    try:
+        items = await BookingService(session).flights(booking_id)
+    except NotFoundError as exc:
+        _raise_booking_error(exc)
+    return [BookingItemRead.model_validate(item) for item in items]
+
+
+@router.delete(
+    "/{booking_id}/flights/{item_id}",
+    response_model=BookingRead,
+    dependencies=[booking_access],
+)
+async def remove_booking_flight(
+    booking_id: int,
+    item_id: int,
+    session: Session = Depends(get_db),
+    user: User = Depends(require_role("admin", "manager")),
+) -> BookingRead:
+    try:
+        booking = await BookingService(session).remove_flight(
+            booking_id, item_id, _actor_id(user)
+        )
+    except (NotFoundError, InvalidStateError) as exc:
+        _raise_booking_error(exc)
+    return BookingRead.model_validate(booking)
+
+
 @router.get(
     "/{booking_id}/history",
     response_model=list[BookingStatusHistoryRead],
@@ -272,3 +364,18 @@ async def cancel_booking(
     except (NotFoundError, InvalidStateError) as exc:
         _raise_booking_error(exc)
     return BookingRead.model_validate(booking)
+
+
+@router.get(
+    "/{booking_id}/cancellation",
+    response_model=BookingCancellationRead,
+    dependencies=[booking_access],
+)
+async def get_booking_cancellation(
+    booking_id: int, session: Session = Depends(get_db)
+) -> BookingCancellationRead:
+    try:
+        cancellation = await BookingService(session).cancellation(booking_id)
+    except NotFoundError as exc:
+        _raise_booking_error(exc)
+    return BookingCancellationRead.model_validate(cancellation)

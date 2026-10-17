@@ -43,7 +43,7 @@ class FlightSearchRequest(BaseModel):
     @classmethod
     def normalize_currency(cls, value: str) -> str:
         value = value.strip().upper()
-        if len(value) != 3 or not value.isalpha():
+        if len(value) != 3 or not value.isascii() or not value.isalpha():
             raise ValueError("currency must be a three-letter code")
         return value
 
@@ -94,16 +94,28 @@ class FlightOffer(BaseModel):
     flight_numbers: list[str] = Field(default_factory=list)
     fare_brand: str | None = None
     cabin_class: str | None = None
-    currency: str
-    total_price: Decimal
+    currency: str = Field(min_length=3, max_length=3)
+    total_price: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
     price_scope: Literal["all_passengers", "single_adult"]
+    passenger_count: int = Field(ge=1, le=9)
     received_at: datetime
     expires_at: datetime | None = None
     is_cached: bool = False
     is_test: bool | None = None
     source_found_at: datetime | None = None
-    price_check_status: Literal["not_checked", "stale", "expired", "unsupported"]
+    price_check_status: Literal[
+        "not_checked", "stale", "expired", "unsupported", "verified"
+    ]
     warnings: list[str] = Field(default_factory=list)
+    selection_token: str | None = None
+
+    @field_validator("currency")
+    @classmethod
+    def normalize_currency(cls, value: str) -> str:
+        value = value.strip().upper()
+        if len(value) != 3 or not value.isascii() or not value.isalpha():
+            raise ValueError("currency must be a three-letter code")
+        return value
 
     @field_serializer("total_price", when_used="json")
     def serialize_total_price(self, value: Decimal) -> str:

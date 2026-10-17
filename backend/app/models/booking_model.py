@@ -9,6 +9,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    Unicode,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -174,6 +175,11 @@ class BookingItem(Base):
             "AND check_in IS NULL AND check_out IS NULL AND rooms IS NULL)",
             name="ck_booking_items_hotel_fields",
         ),
+        CheckConstraint(
+            "(item_type = 'flight' AND flight_snapshot IS NOT NULL) "
+            "OR (item_type IN ('tour', 'hotel') AND flight_snapshot IS NULL)",
+            name="ck_booking_items_flight_snapshot",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
@@ -193,6 +199,7 @@ class BookingItem(Base):
     check_in: Mapped[date | None] = mapped_column(MSSQLDate, nullable=True)
     check_out: Mapped[date | None] = mapped_column(MSSQLDate, nullable=True)
     rooms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    flight_snapshot: Mapped[str | None] = mapped_column(Unicode, nullable=True)
 
     booking: Mapped[Booking] = relationship(back_populates="items")
     hotel: Mapped["Hotel | None"] = relationship()

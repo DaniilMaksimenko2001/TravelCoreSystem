@@ -6,6 +6,7 @@ import pytest
 
 from app.core.security import create_access_token, decode_access_token
 from app.core.settings import settings
+from app.db.database import engine
 from app.models.user_model import UserRole
 
 
@@ -39,3 +40,7 @@ def test_token_creation_requires_configured_secret(monkeypatch) -> None:
 
     with pytest.raises(RuntimeError, match="TRAVELCORE_JWT_SECRET_KEY"):
         create_access_token(7, "manager", UserRole.MANAGER)
+
+
+def test_database_engine_does_not_log_sql_parameters() -> None:
+    assert engine.echo is False

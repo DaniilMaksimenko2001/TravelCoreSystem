@@ -14,7 +14,7 @@ from app.api.flights import router as flights_router
 from app.core.security import get_current_user
 from app.core.settings import Settings
 from app.models.user_model import UserRole
-from app.schemas.flight_schema import FlightProvider, FlightSearchRequest
+from app.schemas.flight_schema import FlightOffer, FlightProvider, FlightSearchRequest
 from app.services.flight_service import FlightService
 
 
@@ -70,12 +70,18 @@ def duffel_response(
 
 
 def provider_settings(
-    *, duffel: str | None = None, travelpayouts: str | None = None
+    *,
+    duffel: str | None = None,
+    travelpayouts: str | None = None,
+    jwt_secret: str | None = None,
 ) -> Settings:
     return Settings(
         duffel_access_token=SecretStr(duffel) if duffel else None,
         travelpayouts_token=(
             SecretStr(travelpayouts) if travelpayouts else None
+        ),
+        TRAVELCORE_JWT_SECRET_KEY=(
+            SecretStr(jwt_secret) if jwt_secret else None
         ),
     )
 
@@ -85,10 +91,13 @@ def make_service(
     *,
     duffel: str | None = None,
     travelpayouts: str | None = None,
+    jwt_secret: str | None = None,
 ) -> FlightService:
     return FlightService(
         configuration=provider_settings(
-            duffel=duffel, travelpayouts=travelpayouts
+            duffel=duffel,
+            travelpayouts=travelpayouts,
+            jwt_secret=jwt_secret,
         ),
         transport=httpx.MockTransport(handler),
     )
@@ -133,6 +142,73 @@ async def test_duffel_search_normalizes_total_and_segments() -> None:
     assert response.offers[0].flight_numbers == ["TA100"]
     assert response.offers[0].fare_brand == "Basic"
     assert response.offers[0].is_test is True
+    assert response.offers[0].passenger_count == 2
+
+
+@pytest.mark.anyio
+async def test_search_issues_signed_selection_token_for_booking() -> None:
+    def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=duffel_response())
+
+    service = make_service(
+        handler,
+        duffel="duffel_test_mock-secret",
+        jwt_secret="flight-selection-signing-secret",
+    )
+    response = await service.search(search_request())
+    offer = response.offers[0]
+    assert offer.selection_token is not None
+    saved_offer = service.resolve_selection_token(offer.selection_token)
+    assert saved_offer.offer_id == offer.offer_id
+    assert saved_offer.total_price == offer.total_price
+    assert saved_offer.passenger_count == 1
+    token_parts = offer.selection_token.split(".")
+    changed_payload = (
+        "A" if token_parts[1][0] != "A" else "B"
+    ) + token_parts[1][1:]
+    with pytest.raises(ValueError, match="Invalid or expired"):
+        service.resolve_selection_token(
+            f"{token_parts[0]}.{changed_payload}.{token_parts[2]}"
+        )
+
+
+def test_flight_offer_rejects_invalid_price_and_currency() -> None:
+    base_offer = {
+        "provider": "duffel",
+        "offer_id": "off_1",
+        "currency": "USD",
+        "total_price": "100.00",
+        "price_scope": "all_passengers",
+        "passenger_count": 1,
+        "received_at": "2026-10-17T10:00:00Z",
+        "price_check_status": "not_checked",
+    }
+    assert FlightOffer.model_validate(base_offer).currency == "USD"
+    with pytest.raises(ValidationError):
+        FlightOffer.model_validate({**base_offer, "total_price": "0.00"})
+    with pytest.raises(ValidationError):
+        FlightOffer.model_validate({**base_offer, "currency": "US1"})
+
+
+def test_cached_price_identity_remains_stable_when_price_changes() -> None:
+    request = search_request(provider="travelpayouts")
+    cached_offer = {
+        "depart_date": request.departure_date.isoformat(),
+        "value": 120,
+        "airline": "XX",
+        "flight_number": 123,
+        "number_of_changes": 0,
+    }
+    first = FlightService._normalize_travelpayouts_offer(
+        cached_offer, request, "USD"
+    )
+    changed = FlightService._normalize_travelpayouts_offer(
+        {**cached_offer, "value": 140}, request, "USD"
+    )
+    assert first is not None
+    assert changed is not None
+    assert first.offer_id == changed.offer_id
+    assert first.total_price != changed.total_price
 
 
 @pytest.mark.anyio

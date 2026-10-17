@@ -12,6 +12,14 @@ def register_models() -> None:
     from app.models.tour_model import Tour
     from app.models.tour_model import TourLeg
     from app.models.user_model import User
+    from app.models.visa_model import VisaCase, VisaCaseHistory, VisaDocument
+    from app.models.payment_model import (
+        BookingCancellation,
+        CancellationRule,
+        Payment,
+        PaymentRefund,
+        PaymentWebhookEvent,
+    )
     from app.models.booking_model import (
         Booking,
         BookingItem,
@@ -30,4 +38,12 @@ def register_models() -> None:
         BookingItem,
         BookingStatusHistory,
         BookingTraveler,
+        VisaCase,
+        VisaDocument,
+        VisaCaseHistory,
+        Payment,
+        PaymentWebhookEvent,
+        CancellationRule,
+        BookingCancellation,
+        PaymentRefund,
     )
