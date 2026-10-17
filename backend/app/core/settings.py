@@ -6,6 +6,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     app_name: str = "TravelCore"
+    duffel_access_token: SecretStr | None = Field(
+        default=None,
+        alias="DUFFEL_ACCESS_TOKEN",
+    )
+    travelpayouts_token: SecretStr | None = Field(
+        default=None,
+        alias="TRAVELPAYOUTS_TOKEN",
+    )
     jwt_secret_key: SecretStr | None = Field(
         default=None,
         alias="TRAVELCORE_JWT_SECRET_KEY",

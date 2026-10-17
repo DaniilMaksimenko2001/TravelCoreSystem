@@ -1,6 +1,8 @@
+import os
+
 import httpx
 
-TOKEN = "duffel_test_9JEmwfK_YpFXGYo5hkBIi6rDV9X8mK0YnQ8NuSNtqmq" 
+TOKEN = os.environ.get("DUFFEL_ACCESS_TOKEN")
 BASE_URL = "https://api.duffel.com"
 
 HEADERS = {
@@ -13,6 +15,8 @@ HEADERS = {
 
 def search_flights(origin: str, destination: str, departure_date: str):
     """Создаём offer_request и получаем список предложений."""
+    if not TOKEN:
+        raise RuntimeError("Set DUFFEL_ACCESS_TOKEN in the environment before running this script.")
     payload = {
         "data": {
             "slices": [
@@ -51,6 +55,5 @@ if __name__ == "__main__":
 
     except httpx.HTTPStatusError as e:
         print(f"Ошибка API: {e.response.status_code}")
-        print(e.response.text)
     except Exception as e:
-        print(f"Что-то пошло не так: {e}")
+        print(f"Что-то пошло не так: {type(e).__name__}")
