@@ -1,15 +1,8 @@
 from datetime import date, datetime
 from decimal import Decimal
-from enum import Enum
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator, model_validator
-
-
-class FlightProvider(str, Enum):
-    DUFFEL = "duffel"
-    TRAVELPAYOUTS = "travelpayouts"
-    ALL = "all"
 
 
 class FlightSearchRequest(BaseModel):
@@ -19,17 +12,11 @@ class FlightSearchRequest(BaseModel):
     destination: str = Field(min_length=3, max_length=3)
     departure_date: date
     return_date: date | None = None
-    adults: int = Field(default=1, ge=1, le=9)
-    children: int = Field(default=0, ge=0, le=8)
-    infants: int = Field(default=0, ge=0, le=9)
-    cabin_class: Literal["economy", "premium_economy", "business", "first"] = "economy"
-    currency: str = Field(default="USD", min_length=3, max_length=3)
+    cabin_class: Literal["economy", "business", "first"] = "economy"
+    currency: str = Field(default="RUB", min_length=3, max_length=3)
     limit: int = Field(default=20, ge=1, le=50)
-    provider: FlightProvider = FlightProvider.ALL
     max_price: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=2)
     max_stops: int | None = Field(default=None, ge=0, le=8)
-    max_duration_minutes: int | None = Field(default=None, ge=1, le=10080)
-    sort_by: Literal["price", "duration"] = "price"
 
     @field_validator("origin", "destination")
     @classmethod
@@ -48,17 +35,13 @@ class FlightSearchRequest(BaseModel):
         return value
 
     @model_validator(mode="after")
-    def validate_route_dates_and_passengers(self) -> "FlightSearchRequest":
+    def validate_route_and_dates(self) -> "FlightSearchRequest":
         if self.origin == self.destination:
             raise ValueError("origin and destination must be different")
         if self.departure_date < date.today():
             raise ValueError("departure_date cannot be in the past")
         if self.return_date is not None and self.return_date < self.departure_date:
             raise ValueError("return_date must be on or after departure_date")
-        if self.adults + self.children + self.infants > 9:
-            raise ValueError("The total passenger count cannot exceed 9")
-        if self.infants > self.adults:
-            raise ValueError("The number of infants cannot exceed the number of adults")
         return self
 
 
@@ -86,26 +69,22 @@ class FlightItinerary(BaseModel):
 
 
 class FlightOffer(BaseModel):
-    provider: Literal["duffel", "travelpayouts"]
+    provider: Literal["travelpayouts"] = "travelpayouts"
     offer_id: str
     source_id_is_generated: bool = False
     itineraries: list[FlightItinerary] = Field(default_factory=list)
     carrier: str | None = None
     flight_numbers: list[str] = Field(default_factory=list)
-    fare_brand: str | None = None
     cabin_class: str | None = None
     currency: str = Field(min_length=3, max_length=3)
     total_price: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
-    price_scope: Literal["all_passengers", "single_adult"]
-    passenger_count: int = Field(ge=1, le=9)
+    price_scope: Literal["single_adult"] = "single_adult"
+    passenger_count: int = Field(default=1, ge=1, le=9)
     received_at: datetime
     expires_at: datetime | None = None
-    is_cached: bool = False
-    is_test: bool | None = None
+    is_cached: bool = True
     source_found_at: datetime | None = None
-    price_check_status: Literal[
-        "not_checked", "stale", "expired", "unsupported", "verified"
-    ]
+    price_check_status: Literal["stale", "unsupported"] = "unsupported"
     warnings: list[str] = Field(default_factory=list)
     selection_token: str | None = None
 
@@ -123,14 +102,13 @@ class FlightOffer(BaseModel):
 
 
 class ProviderSearchStatus(BaseModel):
-    provider: Literal["duffel", "travelpayouts"]
+    provider: Literal["travelpayouts"] = "travelpayouts"
     status: Literal[
         "success",
         "no_results",
         "partial",
         "not_configured",
         "unauthorized",
-        "unsupported_parameters",
         "unavailable",
         "invalid_response",
     ]
@@ -145,18 +123,11 @@ class FlightSearchResponse(BaseModel):
 
 
 class ProviderConfiguration(BaseModel):
-    provider: Literal["duffel", "travelpayouts"]
+    provider: Literal["travelpayouts"] = "travelpayouts"
     configured: bool
-    cached_results: bool
+    cached_results: bool = True
     price_recheck_supported: bool = False
 
 
 class ProviderStatusResponse(BaseModel):
     providers: list[ProviderConfiguration]
-
-
-class FlightPriceCheckResponse(BaseModel):
-    provider: Literal["duffel", "travelpayouts"]
-    offer_id: str
-    status: Literal["unsupported", "expired"]
-    message: str

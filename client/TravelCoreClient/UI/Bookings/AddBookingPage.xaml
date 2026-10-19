@@ -7,7 +7,8 @@
       mc:Ignorable="d"
       d:DesignHeight="700"
       d:DesignWidth="1100"
-      Title="Новое бронирование">
+      Title="Новое бронирование"
+      Loaded="Page_Loaded">
 
     <Page.Resources>
 
@@ -373,7 +374,7 @@
                             <ComboBox x:Name="DestinationBox"
                                       Style="{StaticResource InputStyle}"
                                       IsEditable="False"
-                                      DisplayMemberPath="Name"
+                                      DisplayMemberPath="DisplayName"
                                       SelectedValuePath="Id"
                                       ToolTip="Выберите направление"/>
 
@@ -430,9 +431,47 @@
                                                TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
+                            <!-- Этап 2: Бронь -->
+                            <StackPanel x:Name="BookingPanel"
+            Visibility="Collapsed">
 
+                                <TextBlock Text="Данные бронирования"
+               FontSize="17"
+               FontWeight="SemiBold"
+               Foreground="#172B4D"/>
+
+                                <TextBlock Text="Выбранный тур"
+               Margin="0,20,0,8"
+               Style="{StaticResource FieldLabel}"/>
+
+                                <TextBlock x:Name="SelectedTourText"
+               FontSize="14"
+               Foreground="{StaticResource NavyBrush}"
+               TextWrapping="Wrap"/>
+
+                                <TextBlock Text="Дата отправления"
+               Margin="0,20,0,8"
+               Style="{StaticResource FieldLabel}"/>
+
+                                <DatePicker x:Name="BookingDepartureDatePicker"
+                Height="42"
+                Padding="8"
+                FontSize="13"/>
+
+                                <TextBlock Text="Дата возвращения"
+               Margin="0,20,0,8"
+               Style="{StaticResource FieldLabel}"/>
+
+                                <DatePicker x:Name="BookingReturnDatePicker"
+                Height="42"
+                Padding="8"
+                FontSize="13"/>
+
+                            </StackPanel>
                         </StackPanel>
+
                     </ScrollViewer>
+
                 </Grid>
             </Border>
 

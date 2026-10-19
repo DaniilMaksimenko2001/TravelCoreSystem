@@ -27,7 +27,12 @@
 		<Page Include="UI\Tours\ToursPage.xaml" />
 		<Page Include="UI\Bookings\BookingsPage.xaml" />
 		<Page Include="UI\Bookings\AddBookingPage.xaml" />
-
+		<Page Include="UI\Tours\TourCreatePage.xaml" />
+	</ItemGroup>
+	<ItemGroup>
+	  <None Update="UI\Tours\TourCreatePage.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </None>
 	</ItemGroup>
 	<!--
 	<ItemGroup>

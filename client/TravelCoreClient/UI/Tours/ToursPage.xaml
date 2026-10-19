@@ -1,7 +1,8 @@
 ﻿<Page x:Class="TravelCoreClient.ToursPage"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-      Title="Туры">
+      Title="Туры"
+      Loaded="Page_Loaded">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="36">
@@ -168,24 +169,24 @@
                             <DataGrid.Columns>
 
                                 <DataGridTextColumn Header="Направление"
-                                                    Binding="{Binding Destination}"
+                                                    Binding="{Binding Name}"
                                                     FontWeight="SemiBold"
                                                     Width="2*"/>
 
                                 <DataGridTextColumn Header="Дата начала"
-                                                    Binding="{Binding StartDate, StringFormat={}{0:dd.MM.yyyy}}"
+                                                    Binding="{Binding StartDateDisplay}"
                                                     Width="1.2*"/>
 
                                 <DataGridTextColumn Header="Дата окончания"
-                                                    Binding="{Binding EndDate, StringFormat={}{0:dd.MM.yyyy}}"
+                                                    Binding="{Binding EndDateDisplay}"
                                                     Width="1.2*"/>
 
                                 <DataGridTextColumn Header="Продолжительность"
-                                                    Binding="{Binding Duration}"
+                                                    Binding="{Binding DurationDays}"
                                                     Width="1.3*"/>
 
                                 <DataGridTextColumn Header="Статус"
-                                                    Binding="{Binding Status}"
+                                                    Binding="{Binding ActiveDisplay}"
                                                     Width="1.1*"/>
 
                             </DataGrid.Columns>

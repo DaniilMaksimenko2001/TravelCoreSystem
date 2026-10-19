@@ -7,8 +7,26 @@ namespace TravelCoreClient.Services
 {
     public static class BookingWizardService
     {
-        public static Task<List<BookingTourDto>> GetToursAsync() =>
-            GetAsync<List<BookingTourDto>>("tours?is_active=true&limit=100");
+        public static async Task<List<BookingTourDto>> GetToursAsync()
+        {
+            var tours = await ToursService.GetAllAsync();
+
+            return tours
+                .Where(t => t.IsActive)
+                .Select(t => new BookingTourDto
+                {
+                    Id = t.Id,
+                    Name = t.Name,
+                    CountryId = t.CountryId,
+                    DurationDays = t.DurationDays,
+                    BasePrice = t.BasePrice,
+                    IsActive = t.IsActive,
+                    Type = t.Type,
+                    StartDate = t.StartDate.ToDateTime(TimeOnly.MinValue),
+                    EndDate = t.EndDate.ToDateTime(TimeOnly.MinValue)
+                })
+                .ToList();
+        }
 
         public static async Task<List<BookingHotelDto>> GetHotelsAsync(int countryId)
         {
