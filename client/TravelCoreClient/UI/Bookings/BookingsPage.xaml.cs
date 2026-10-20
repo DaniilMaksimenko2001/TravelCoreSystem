@@ -10,6 +10,9 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
+using TravelCoreClient.Models;
+using TravelCoreClient.Services;
+
 
 namespace TravelCoreClient
 {
@@ -38,9 +41,25 @@ namespace TravelCoreClient
 
         }
 
-        private void Refresh_Click(object sender, RoutedEventArgs e)
+        private async void Refresh_Click(object sender, RoutedEventArgs e)
         {
-
+            try
+            {
+                RefreshButton.IsEnabled = false;
+                List<BookingDto> bookings = await BookingWizardService.GetAllBookings();
+                BookingsGrid.ItemsSource = bookings;
+            } catch (Exception ex)
+            {
+                if (!ApiErrors.IsUnauthorized(ex))
+                {
+                    ErrorText.Text = ApiErrors.Describe(ex);
+                    ErrorBanner.Visibility = Visibility.Visible;
+                }
+            }
+            finally
+            {
+                RefreshButton.IsEnabled = true;
+            }
         }
 
         private void BookingsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -56,6 +75,17 @@ namespace TravelCoreClient
         private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
         {
 
+        }
+
+        private async void Page_Loaded(object sender, RoutedEventArgs e)
+        {
+            await LoadBookingsAsync();
+        }
+
+        private async Task LoadBookingsAsync()
+        {
+            var bookings = await BookingWizardService.GetAllBookings();
+            BookingsGrid.ItemsSource = bookings;
         }
     }
 }

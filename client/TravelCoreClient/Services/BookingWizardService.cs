@@ -44,6 +44,7 @@ namespace TravelCoreClient.Services
 
         public static Task<BookingDto> GetBookingAsync(int bookingId) =>
             GetAsync<BookingDto>($"bookings/{bookingId}");
+        public static Task<List<BookingDto>> GetAllBookings() => GetAsync<List<BookingDto>>("bookings");
 
         public static Task<BookingDto> AddHotelAsync(
             int bookingId, BookingHotelRequestDto request) =>

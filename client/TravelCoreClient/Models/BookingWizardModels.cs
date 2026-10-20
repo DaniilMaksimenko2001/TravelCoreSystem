@@ -194,18 +194,61 @@ namespace TravelCoreClient.Models
     public sealed class BookingDto
     {
         [JsonPropertyName("id")] public int Id { get; set; }
+        [JsonPropertyName("organizer_client_id")] public int OrganizerClientId { get; set; }
+        [JsonPropertyName("tour_id")] public int TourId { get; set; }
         [JsonPropertyName("status")] public string Status { get; set; } = "";
         [JsonPropertyName("current_step")] public string CurrentStep { get; set; } = "";
-        [JsonPropertyName("total_price")] public decimal TotalPrice { get; set; }
+
+        [JsonPropertyName("total_price")]
+        [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        public decimal TotalPrice { get; set; }
+
         [JsonPropertyName("currency")] public string Currency { get; set; } = "";
+        [JsonPropertyName("departure_date")] public DateOnly? DepartureDate { get; set; }
+        [JsonPropertyName("return_date")] public DateOnly? ReturnDate { get; set; }
+        [JsonPropertyName("created_at")] public DateTime CreatedAt { get; set; }
+        [JsonPropertyName("updated_at")] public DateTime UpdatedAt { get; set; }
+        [JsonPropertyName("suspended_at")] public DateTime? SuspendedAt { get; set; }
+        [JsonPropertyName("suspension_reason")] public string? SuspensionReason { get; set; }
+        [JsonPropertyName("suspended_from_status")] public string? SuspendedFromStatus { get; set; }
+        [JsonPropertyName("resumed_at")] public DateTime? ResumedAt { get; set; }
+        [JsonPropertyName("resume_count")] public int ResumeCount { get; set; }
+
+        [JsonPropertyName("travelers")] public List<BookingTravelerDto> Travelers { get; set; } = new();
         [JsonPropertyName("items")] public List<BookingItemDto> Items { get; set; } = new();
+        [JsonPropertyName("warnings")] public List<string> Warnings { get; set; } = new();
+    }
+
+    public sealed class BookingTravelerDto
+    {
+        [JsonPropertyName("id")] public int Id { get; set; }
+        [JsonPropertyName("booking_id")] public int BookingId { get; set; }
+        [JsonPropertyName("client_id")] public int ClientId { get; set; }
+        [JsonPropertyName("added_at")] public DateTime AddedAt { get; set; }
     }
 
     public sealed class BookingItemDto
     {
         [JsonPropertyName("id")] public int Id { get; set; }
+        [JsonPropertyName("booking_id")] public int BookingId { get; set; }
         [JsonPropertyName("item_type")] public string ItemType { get; set; } = "";
+        [JsonPropertyName("description")] public string Description { get; set; } = "";
+        [JsonPropertyName("reference_id")] public int? ReferenceId { get; set; }
+        [JsonPropertyName("quantity")] public int Quantity { get; set; }
+
+        [JsonPropertyName("unit_price")]
+        [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        public decimal UnitPrice { get; set; }
+
+        [JsonPropertyName("line_total")]
+        [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        public decimal LineTotal { get; set; }
+
+        [JsonPropertyName("currency")] public string Currency { get; set; } = "";
         [JsonPropertyName("hotel_id")] public int? HotelId { get; set; }
+        [JsonPropertyName("check_in")] public DateOnly? CheckIn { get; set; }
+        [JsonPropertyName("check_out")] public DateOnly? CheckOut { get; set; }
+        [JsonPropertyName("rooms")] public int? Rooms { get; set; }
         [JsonPropertyName("flight_snapshot")] public FlightOfferDto? FlightSnapshot { get; set; }
     }
 

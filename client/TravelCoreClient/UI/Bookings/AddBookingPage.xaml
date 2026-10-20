@@ -8,6 +8,7 @@
       d:DesignHeight="700"
       d:DesignWidth="1100"
       Title="Новое бронирование"
+      Language="ru-RU"
       Loaded="Page_Loaded">
 
     <Page.Resources>
@@ -32,13 +33,18 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}"
+                        <Border x:Name="Root"
+                                Background="{TemplateBinding Background}"
                                 CornerRadius="7"
                                 Padding="{TemplateBinding Padding}">
-                            <ContentPresenter
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"/>
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
                         </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Root" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -54,15 +60,20 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}"
+                        <Border x:Name="Root"
+                                Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="7"
                                 Padding="{TemplateBinding Padding}">
-                            <ContentPresenter
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"/>
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
                         </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Root" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -141,172 +152,92 @@
                     </Grid.ColumnDefinitions>
 
                     <!-- Этап 1 -->
-                    <StackPanel Grid.Column="0"
-                                HorizontalAlignment="Center">
-                        <Border x:Name="Step1Circle"
-                                Width="34"
-                                Height="34"
-                                CornerRadius="17"
+                    <StackPanel Grid.Column="0" HorizontalAlignment="Center">
+                        <Border x:Name="Step1Circle" Width="34" Height="34" CornerRadius="17"
                                 Background="{StaticResource NavyBrush}">
-                            <TextBlock Text="1"
-                                       Foreground="White"
-                                       FontWeight="Bold"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"/>
+                            <TextBlock Text="1" Foreground="White" FontWeight="Bold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="Тур"
-                                   Margin="0,8,0,0"
-                                   FontSize="12"
-                                   FontWeight="SemiBold"
-                                   Foreground="{StaticResource NavyBrush}"
+                        <TextBlock x:Name="Step1Label" Text="Тур" Margin="0,8,0,0" FontSize="12"
+                                   FontWeight="SemiBold" Foreground="{StaticResource NavyBrush}"
                                    HorizontalAlignment="Center"/>
                     </StackPanel>
 
                     <!-- Этап 2 -->
-                    <StackPanel Grid.Column="1"
-                                HorizontalAlignment="Center">
-                        <Border x:Name="Step2Circle"
-                                Width="34"
-                                Height="34"
-                                CornerRadius="17"
+                    <StackPanel Grid.Column="1" HorizontalAlignment="Center">
+                        <Border x:Name="Step2Circle" Width="34" Height="34" CornerRadius="17"
                                 Background="#E8EDF4">
-                            <TextBlock Text="2"
-                                       Foreground="#64748B"
-                                       FontWeight="Bold"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"/>
+                            <TextBlock Text="2" Foreground="#64748B" FontWeight="Bold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="Бронь"
-                                   Margin="0,8,0,0"
-                                   FontSize="12"
-                                   Foreground="#64748B"
-                                   HorizontalAlignment="Center"/>
+                        <TextBlock x:Name="Step2Label" Text="Бронь" Margin="0,8,0,0" FontSize="12"
+                                   Foreground="#64748B" HorizontalAlignment="Center"/>
                     </StackPanel>
 
                     <!-- Этап 3 -->
-                    <StackPanel Grid.Column="2"
-                                HorizontalAlignment="Center">
-                        <Border x:Name="Step3Circle"
-                                Width="34"
-                                Height="34"
-                                CornerRadius="17"
+                    <StackPanel Grid.Column="2" HorizontalAlignment="Center">
+                        <Border x:Name="Step3Circle" Width="34" Height="34" CornerRadius="17"
                                 Background="#E8EDF4">
-                            <TextBlock Text="3"
-                                       Foreground="#64748B"
-                                       FontWeight="Bold"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"/>
+                            <TextBlock Text="3" Foreground="#64748B" FontWeight="Bold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="Путешественники"
-                                   Margin="0,8,0,0"
-                                   FontSize="11"
-                                   Foreground="#64748B"
-                                   HorizontalAlignment="Center"/>
+                        <TextBlock x:Name="Step3Label" Text="Путешественники" Margin="0,8,0,0" FontSize="11"
+                                   Foreground="#64748B" HorizontalAlignment="Center"/>
                     </StackPanel>
 
                     <!-- Этап 4 -->
-                    <StackPanel Grid.Column="3"
-                                HorizontalAlignment="Center">
-                        <Border x:Name="Step4Circle"
-                                Width="34"
-                                Height="34"
-                                CornerRadius="17"
+                    <StackPanel Grid.Column="3" HorizontalAlignment="Center">
+                        <Border x:Name="Step4Circle" Width="34" Height="34" CornerRadius="17"
                                 Background="#E8EDF4">
-                            <TextBlock Text="4"
-                                       Foreground="#64748B"
-                                       FontWeight="Bold"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"/>
+                            <TextBlock Text="4" Foreground="#64748B" FontWeight="Bold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="Отель"
-                                   Margin="0,8,0,0"
-                                   FontSize="12"
-                                   Foreground="#64748B"
-                                   HorizontalAlignment="Center"/>
+                        <TextBlock x:Name="Step4Label" Text="Отель" Margin="0,8,0,0" FontSize="12"
+                                   Foreground="#64748B" HorizontalAlignment="Center"/>
                     </StackPanel>
 
                     <!-- Этап 5 -->
-                    <StackPanel Grid.Column="4"
-                                HorizontalAlignment="Center">
-                        <Border x:Name="Step5Circle"
-                                Width="34"
-                                Height="34"
-                                CornerRadius="17"
+                    <StackPanel Grid.Column="4" HorizontalAlignment="Center">
+                        <Border x:Name="Step5Circle" Width="34" Height="34" CornerRadius="17"
                                 Background="#E8EDF4">
-                            <TextBlock Text="5"
-                                       Foreground="#64748B"
-                                       FontWeight="Bold"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"/>
+                            <TextBlock Text="5" Foreground="#64748B" FontWeight="Bold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="Перелёт"
-                                   Margin="0,8,0,0"
-                                   FontSize="12"
-                                   Foreground="#64748B"
-                                   HorizontalAlignment="Center"/>
+                        <TextBlock x:Name="Step5Label" Text="Перелёт" Margin="0,8,0,0" FontSize="12"
+                                   Foreground="#64748B" HorizontalAlignment="Center"/>
                     </StackPanel>
 
                     <!-- Этап 6 -->
-                    <StackPanel Grid.Column="5"
-                                HorizontalAlignment="Center">
-                        <Border x:Name="Step6Circle"
-                                Width="34"
-                                Height="34"
-                                CornerRadius="17"
+                    <StackPanel Grid.Column="5" HorizontalAlignment="Center">
+                        <Border x:Name="Step6Circle" Width="34" Height="34" CornerRadius="17"
                                 Background="#E8EDF4">
-                            <TextBlock Text="6"
-                                       Foreground="#64748B"
-                                       FontWeight="Bold"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"/>
+                            <TextBlock Text="6" Foreground="#64748B" FontWeight="Bold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="Оплата"
-                                   Margin="0,8,0,0"
-                                   FontSize="12"
-                                   Foreground="#64748B"
-                                   HorizontalAlignment="Center"/>
+                        <TextBlock x:Name="Step6Label" Text="Оплата" Margin="0,8,0,0" FontSize="12"
+                                   Foreground="#64748B" HorizontalAlignment="Center"/>
                     </StackPanel>
 
                     <!-- Этап 7 -->
-                    <StackPanel Grid.Column="6"
-                                HorizontalAlignment="Center">
-                        <Border x:Name="Step7Circle"
-                                Width="34"
-                                Height="34"
-                                CornerRadius="17"
+                    <StackPanel Grid.Column="6" HorizontalAlignment="Center">
+                        <Border x:Name="Step7Circle" Width="34" Height="34" CornerRadius="17"
                                 Background="#E8EDF4">
-                            <TextBlock Text="7"
-                                       Foreground="#64748B"
-                                       FontWeight="Bold"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"/>
+                            <TextBlock Text="7" Foreground="#64748B" FontWeight="Bold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="Подтверждение"
-                                   Margin="0,8,0,0"
-                                   FontSize="11"
-                                   Foreground="#64748B"
-                                   HorizontalAlignment="Center"/>
+                        <TextBlock x:Name="Step7Label" Text="Подтверждение" Margin="0,8,0,0" FontSize="11"
+                                   Foreground="#64748B" HorizontalAlignment="Center"/>
                     </StackPanel>
 
                     <!-- Этап 8 -->
-                    <StackPanel Grid.Column="7"
-                                HorizontalAlignment="Center">
-                        <Border x:Name="Step8Circle"
-                                Width="34"
-                                Height="34"
-                                CornerRadius="17"
+                    <StackPanel Grid.Column="7" HorizontalAlignment="Center">
+                        <Border x:Name="Step8Circle" Width="34" Height="34" CornerRadius="17"
                                 Background="#E8EDF4">
-                            <TextBlock Text="8"
-                                       Foreground="#64748B"
-                                       FontWeight="Bold"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"/>
+                            <TextBlock Text="8" Foreground="#64748B" FontWeight="Bold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="Документы"
-                                   Margin="0,8,0,0"
-                                   FontSize="12"
-                                   Foreground="#64748B"
-                                   HorizontalAlignment="Center"/>
+                        <TextBlock x:Name="Step8Label" Text="Документы" Margin="0,8,0,0" FontSize="12"
+                                   Foreground="#64748B" HorizontalAlignment="Center"/>
                     </StackPanel>
                 </Grid>
             </ScrollViewer>
@@ -361,115 +292,163 @@
                                    TextWrapping="Wrap"/>
                     </Border>
 
-                    <!-- Этап 1: Тур -->
+                    <!-- Содержимое шагов: панели лежат в одной ячейке, видна только текущая -->
                     <ScrollViewer Grid.Row="2"
                                   Margin="0,24,0,0"
                                   VerticalScrollBarVisibility="Auto">
 
-                        <StackPanel x:Name="TourPanel">
+                        <Grid>
 
-                            <TextBlock Text="Направление"
-                                       Style="{StaticResource FieldLabel}"/>
+                            <!-- Шаг 1: Тур -->
+                            <StackPanel x:Name="TourPanel">
 
-                            <ComboBox x:Name="DestinationBox"
-                                      Style="{StaticResource InputStyle}"
-                                      IsEditable="False"
-                                      DisplayMemberPath="DisplayName"
-                                      SelectedValuePath="Id"
-                                      ToolTip="Выберите направление"/>
+                                <TextBlock Text="Направление"
+                                           Style="{StaticResource FieldLabel}"/>
 
-                            <TextBlock Text="Даты поездки"
-                                       Margin="0,24,0,12"
-                                       FontSize="15"
-                                       FontWeight="SemiBold"
-                                       Foreground="#172B4D"/>
+                                <ComboBox x:Name="DestinationBox"
+                                          Style="{StaticResource InputStyle}"
+                                          IsEditable="False"
+                                          DisplayMemberPath="DisplayName"
+                                          SelectedValuePath="Id"
+                                          ToolTip="Выберите направление"/>
 
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="20"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Даты поездки"
+                                           Margin="0,24,0,12"
+                                           FontSize="15"
+                                           FontWeight="SemiBold"
+                                           Foreground="#172B4D"/>
 
-                                <StackPanel Grid.Column="0">
-                                    <TextBlock Text="Дата начала"
-                                               Style="{StaticResource FieldLabel}"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="20"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
 
-                                    <DatePicker x:Name="StartDatePicker"
-                                                Height="42"
-                                                Padding="8"
-                                                FontSize="13"
-                                                SelectedDateFormat="Short"/>
-                                </StackPanel>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Дата начала"
+                                                   Style="{StaticResource FieldLabel}"/>
+                                        <DatePicker x:Name="StartDatePicker"
+                                                    Height="42"
+                                                    Padding="8"
+                                                    FontSize="13"
+                                                    SelectedDateFormat="Short"/>
+                                    </StackPanel>
 
-                                <StackPanel Grid.Column="2">
-                                    <TextBlock Text="Дата окончания"
-                                               Style="{StaticResource FieldLabel}"/>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Дата окончания"
+                                                   Style="{StaticResource FieldLabel}"/>
+                                        <DatePicker x:Name="EndDatePicker"
+                                                    Height="42"
+                                                    Padding="8"
+                                                    FontSize="13"
+                                                    SelectedDateFormat="Short"/>
+                                    </StackPanel>
+                                </Grid>
 
-                                    <DatePicker x:Name="EndDatePicker"
-                                                Height="42"
-                                                Padding="8"
-                                                FontSize="13"
-                                                SelectedDateFormat="Short"/>
-                                </StackPanel>
-                            </Grid>
+                                <Border Margin="0,24,0,0"
+                                        Padding="16"
+                                        Background="{StaticResource SurfaceBrush}"
+                                        CornerRadius="8">
+                                    <StackPanel>
+                                        <TextBlock Text="Информация"
+                                                   FontWeight="SemiBold"
+                                                   FontSize="13"
+                                                   Foreground="{StaticResource NavyBrush}"/>
 
-                            <Border Margin="0,24,0,0"
-                                    Padding="16"
-                                    Background="{StaticResource SurfaceBrush}"
-                                    CornerRadius="8">
-                                <StackPanel>
-                                    <TextBlock Text="Информация"
-                                               FontWeight="SemiBold"
-                                               FontSize="13"
-                                               Foreground="{StaticResource NavyBrush}"/>
+                                        <TextBlock Text="Укажите направление и даты, чтобы перейти к оформлению бронирования. Стоимость тура на этом этапе не отображается."
+                                                   Margin="0,7,0,0"
+                                                   FontSize="12"
+                                                   Foreground="{StaticResource MutedBrush}"
+                                                   TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
 
-                                    <TextBlock Text="Укажите направление и даты, чтобы перейти к оформлению бронирования. Стоимость тура на этом этапе не отображается."
-                                               Margin="0,7,0,0"
-                                               FontSize="12"
-                                               Foreground="{StaticResource MutedBrush}"
-                                               TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </Border>
-                            <!-- Этап 2: Бронь -->
+                            <!-- Шаг 2: Бронь -->
                             <StackPanel x:Name="BookingPanel"
-            Visibility="Collapsed">
-
-                                <TextBlock Text="Данные бронирования"
-               FontSize="17"
-               FontWeight="SemiBold"
-               Foreground="#172B4D"/>
+                                        Visibility="Collapsed">
 
                                 <TextBlock Text="Выбранный тур"
-               Margin="0,20,0,8"
-               Style="{StaticResource FieldLabel}"/>
+                                           Style="{StaticResource FieldLabel}"/>
 
-                                <TextBlock x:Name="SelectedTourText"
-               FontSize="14"
-               Foreground="{StaticResource NavyBrush}"
-               TextWrapping="Wrap"/>
+                                <Border Padding="14,12"
+                                        Background="{StaticResource SurfaceBrush}"
+                                        BorderBrush="{StaticResource BorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8">
+                                    <TextBlock x:Name="SelectedTourText"
+                                               FontSize="14"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource NavyBrush}"
+                                               TextWrapping="Wrap"/>
+                                </Border>
+                                <TextBlock Text="Клиент (организатор)" />
+                                <ComboBox x:Name="ClientBox" 
+                                          DisplayMemberPath="DisplayName"
+                                          SelectedValuePath="Id" />
 
-                                <TextBlock Text="Дата отправления"
-               Margin="0,20,0,8"
-               Style="{StaticResource FieldLabel}"/>
+                                <Grid Margin="0,24,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="20"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
 
-                                <DatePicker x:Name="BookingDepartureDatePicker"
-                Height="42"
-                Padding="8"
-                FontSize="13"/>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Дата отправления"
+                                                   Style="{StaticResource FieldLabel}"/>
+                                        <DatePicker x:Name="BookingDepartureDatePicker"
+                                                    Height="42"
+                                                    Padding="8"
+                                                    FontSize="13"
+                                                    SelectedDateFormat="Short"/>
+                                    </StackPanel>
 
-                                <TextBlock Text="Дата возвращения"
-               Margin="0,20,0,8"
-               Style="{StaticResource FieldLabel}"/>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Дата возвращения"
+                                                   Style="{StaticResource FieldLabel}"/>
+                                        <DatePicker x:Name="BookingReturnDatePicker"
+                                                    Height="42"
+                                                    Padding="8"
+                                                    FontSize="13"
+                                                    SelectedDateFormat="Short"/>
+                                    </StackPanel>
+                                </Grid>
 
-                                <DatePicker x:Name="BookingReturnDatePicker"
-                Height="42"
-                Padding="8"
-                FontSize="13"/>
+                                <Border Margin="0,24,0,0"
+                                        Padding="16"
+                                        Background="{StaticResource SurfaceBrush}"
+                                        CornerRadius="8">
+                                    <StackPanel>
+                                        <TextBlock Text="Информация"
+                                                   FontWeight="SemiBold"
+                                                   FontSize="13"
+                                                   Foreground="{StaticResource NavyBrush}"/>
 
+                                        <TextBlock Text="Даты подставлены из первого шага. Их можно уточнить перед добавлением путешественников."
+                                                   Margin="0,7,0,0"
+                                                   FontSize="12"
+                                                   Foreground="{StaticResource MutedBrush}"
+                                                   TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Border>
                             </StackPanel>
-                        </StackPanel>
 
+                            <!-- Шаги 3–8: временная заглушка, заменяется отдельными панелями -->
+                            <StackPanel x:Name="PlaceholderPanel"
+                                        Visibility="Collapsed">
+                                <Border Padding="16"
+                                        Background="{StaticResource SurfaceBrush}"
+                                        CornerRadius="8">
+                                    <TextBlock x:Name="PlaceholderText"
+                                               FontSize="13"
+                                               Foreground="{StaticResource MutedBrush}"
+                                               TextWrapping="Wrap"/>
+                                </Border>
+                            </StackPanel>
+
+                        </Grid>
                     </ScrollViewer>
 
                 </Grid>
