@@ -3,6 +3,8 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Collections.Generic;
+using System.Linq;
 using TravelCoreClient.Models;
 using TravelCoreClient.Services;
 
@@ -13,8 +15,25 @@ namespace TravelCoreClient
     /// </summary>
     public partial class AddBookingPage : Page
     {
-        private const int LastStep = 8;
+        private BookingDto? _existing;
 
+        public AddBookingPage(BookingDto booking) : this()
+        {
+            _existing = booking;
+        }
+        private const int LastStep = 8;
+        private static readonly Dictionary<string, int> StepByName =
+            new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["tour"] = 1,
+                ["booking"] = 2,
+                ["travelers"] = 3,
+                ["hotel"] = 4,
+                ["flight"] = 5,
+                ["payment"] = 6,
+                ["confirmation"] = 7,
+                ["documents"] = 8,
+            };
         private static readonly (string Title, string Description)[] StepTexts =
         {
             ("Шаг 1. Выбор тура",         "Выберите направление и даты поездки."),
@@ -76,17 +95,52 @@ namespace TravelCoreClient
                 await LoadToursAsync();
                 await LoadClientsAsync();
                 _toursLoaded = true;
+
+                if (_existing != null)
+                {
+                    RestoreExisting(_existing);
+                    _existing = null;   // восстанавливаем один раз
+                }
             }
             catch (Exception ex)
             {
                 ShowError($"Не удалось загрузить данные: {ex.Message}");
             }
         }
-
         private async Task LoadToursAsync()
         {
             var tours = await BookingWizardService.GetToursAsync();
             DestinationBox.ItemsSource = tours;
+        }
+        private void RestoreExisting(BookingDto b)
+        {
+            // чтобы SaveDraftAsync не создавал дубликат
+            _booking = b;
+
+            // шаг 1: тур и даты
+            var tours = (IEnumerable<BookingTourDto>)DestinationBox.ItemsSource;
+            var tour = tours.FirstOrDefault(t => t.Id == b.TourId);
+            if (tour == null)
+            {
+                ShowError("Тур этого бронирования неактивен или удалён.");
+                return;
+            }
+            DestinationBox.SelectedItem = tour;
+
+            var departure = b.DepartureDate?.ToDateTime(TimeOnly.MinValue) ?? tour.StartDate;
+            var ret = b.ReturnDate?.ToDateTime(TimeOnly.MinValue) ?? tour.EndDate;
+            StartDatePicker.SelectedDate = departure;
+            EndDatePicker.SelectedDate = ret;
+
+            // шаг 2: клиент и даты брони
+            PrepareBookingStep();
+            ClientBox.SelectedValue = b.OrganizerClientId;
+            BookingDepartureDatePicker.SelectedDate = departure;
+            BookingReturnDatePicker.SelectedDate = ret;
+
+            // переход на сохранённый шаг
+            int step = StepByName.TryGetValue(b.CurrentStep, out var s) ? s : 2;
+            ShowStep(Math.Clamp(step, 1, LastStep));
         }
 
         // ───────────── Навигация ─────────────
@@ -94,7 +148,7 @@ namespace TravelCoreClient
         private async void Next_Click(object sender, RoutedEventArgs e)
         {
             HideError();
-            NextButton.IsEnabled = false;   // защита от двойного клика
+            NextButton.IsEnabled = false;
 
             try
             {
@@ -105,18 +159,15 @@ namespace TravelCoreClient
                             return;
 
                         PrepareBookingStep();
-                        ShowStep(2);
+                        await AdvanceToAsync(2);   // _booking может быть null, тогда просто переход
                         break;
 
                     case 2:
                         if (!ValidateBookingStep())
                             return;
 
-                        // TODO: здесь будет создание черновика брони (POST /bookings),
-                        // а при возврате назад — обновление (PUT /bookings/{id}).
-                        await SaveDraftAsync();
-
-                        ShowStep(3);
+                        await SaveDraftAsync();    // создаёт бронь, если её ещё нет
+                        await AdvanceToAsync(3);
                         break;
 
                     case LastStep:
@@ -124,8 +175,7 @@ namespace TravelCoreClient
                         break;
 
                     default:
-                        // Шаги 3–7: логика появится вместе с их панелями.
-                        ShowStep(_currentStep + 1);
+                        await AdvanceToAsync(_currentStep + 1);
                         break;
                 }
             }
@@ -191,6 +241,22 @@ namespace TravelCoreClient
                 label.Foreground = reached ? ActiveCircleBrush : IdleTextBrush;
                 label.FontWeight = current ? FontWeights.SemiBold : FontWeights.Normal;
             }
+        }
+        private static int StepIndex(string? name) => name != null && StepByName.TryGetValue(name, out var s) ? s : 0;
+
+        private static string StepName(int step) =>
+            StepByName.First(p => p.Value == step).Key;
+
+        // Сохраняет шаг на сервере и переходит на него.
+        // Шаг пишется только вперёд: если вернулись назад и снова нажали "Далее",
+        // сохранённый прогресс не откатывается.
+        private async Task AdvanceToAsync(int step)
+        {
+            if (_booking != null && step > StepIndex(_booking.CurrentStep))
+                _booking = await BookingWizardService.SetBookingStepAsync(
+                    _booking.Id, StepName(step));
+
+            ShowStep(step);
         }
 
         // ───────────── Шаг 1: тур ─────────────
@@ -269,6 +335,7 @@ namespace TravelCoreClient
                 ReturnDate = DateOnly.FromDateTime(BookingReturnDatePicker.SelectedDate!.Value)
             });
         }
+
 
         // ───────────── Ошибки ─────────────
 

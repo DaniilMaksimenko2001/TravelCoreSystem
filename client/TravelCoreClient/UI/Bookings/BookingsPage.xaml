@@ -191,6 +191,9 @@
                                 <DataGridTextColumn Header="Статус"
                                                     Binding="{Binding Status}"
                                                     Width="1.2*"/>
+                                <DataGridTextColumn Header="Шаг"
+                                                    Binding="{Binding CurrentStep}"
+                                                    Width="1.2*"/>
 
                             </DataGrid.Columns>
                         </DataGrid>
