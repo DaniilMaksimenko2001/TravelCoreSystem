@@ -204,24 +204,12 @@ async def add_booking_flight(
     session: Session = Depends(get_db),
     user: User = Depends(require_role("admin", "manager")),
 ) -> BookingRead:
-    flight_service = FlightService()
     try:
-        offer = flight_service.resolve_selection_token(data.selection_token)
+        offer = FlightService().resolve_selection_token(data.selection_token)
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
-    if settings.flights_test_mode:
-        offer.is_test = True
-    else:
-        price_check = await flight_service.recheck_price(
-            offer.provider, offer.offer_id
-        )
-        if (
-            price_check.status == "unsupported"
-            and offer.price_check_status == "not_checked"
-        ):
-            offer.price_check_status = "unsupported"
     try:
         booking = await BookingService(session).add_flight(
             booking_id,

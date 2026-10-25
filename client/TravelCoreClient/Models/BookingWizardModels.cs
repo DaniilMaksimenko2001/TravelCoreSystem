@@ -50,10 +50,9 @@ namespace TravelCoreClient.Models
         [JsonPropertyName("destination")] public string Destination { get; set; } = "";
         [JsonPropertyName("departure_date")] public DateOnly DepartureDate { get; set; }
         [JsonPropertyName("return_date")] public DateOnly? ReturnDate { get; set; }
-        [JsonPropertyName("adults")] public int Adults { get; set; }
+        [JsonPropertyName("cabin_class")] public string CabinClass { get; set; } = "economy";
         [JsonPropertyName("currency")] public string Currency { get; set; } = "RUB";
         [JsonPropertyName("limit")] public int Limit { get; set; } = 20;
-        [JsonPropertyName("sort_by")] public string SortBy { get; set; } = "price";
     }
 
     public sealed class FlightSearchResponseDto
@@ -70,6 +69,28 @@ namespace TravelCoreClient.Models
         [JsonPropertyName("result_count")] public int ResultCount { get; set; }
         [JsonPropertyName("message")] public string? Message { get; set; }
     }
+    public sealed class BookingTravelerRequestDto
+    {
+        [JsonPropertyName("client_id")] public int ClientId { get; set; }
+    }
+    public sealed class FlightRowViewModel
+    {
+        public FlightOfferDto Offer { get; }
+
+        public FlightRowViewModel(FlightOfferDto offer) => Offer = offer;
+
+        private FlightItineraryDto? Outbound => Offer.Itineraries.FirstOrDefault();
+        private FlightItineraryDto? Back => Offer.Itineraries.Skip(1).FirstOrDefault();
+
+        public string Route => $"{Outbound?.Origin ?? "?"} → {Outbound?.Destination ?? "?"}";
+        public DateOnly? DepartureDate => Outbound?.DepartureDate;
+        public DateOnly? ReturnDate => Back?.DepartureDate;
+        public string Carrier => string.IsNullOrWhiteSpace(Offer.Carrier) ? "—" : Offer.Carrier!;
+        public string FlightNumber => Offer.FlightNumbers.FirstOrDefault() ?? "—";
+        public string Stops => Outbound?.Stops is int s ? (s == 0 ? "без пересадок" : $"{s}") : "—";
+        public decimal Price => Offer.TotalPrice;
+        public string Currency => Offer.Currency;
+    }
 
     public sealed class FlightOfferDto
     {
@@ -79,7 +100,10 @@ namespace TravelCoreClient.Models
         [JsonPropertyName("flight_numbers")] public List<string> FlightNumbers { get; set; } = new();
         [JsonPropertyName("itineraries")] public List<FlightItineraryDto> Itineraries { get; set; } = new();
         [JsonPropertyName("currency")] public string Currency { get; set; } = "";
-        [JsonPropertyName("total_price")] public decimal TotalPrice { get; set; }
+
+        [JsonPropertyName("total_price")]
+        [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        public decimal TotalPrice { get; set; }
         [JsonPropertyName("passenger_count")] public int PassengerCount { get; set; }
         [JsonPropertyName("expires_at")] public DateTimeOffset? ExpiresAt { get; set; }
         [JsonPropertyName("price_check_status")] public string PriceCheckStatus { get; set; } = "";
@@ -99,9 +123,7 @@ namespace TravelCoreClient.Models
                         : "") +
                     FormatItineraryDetails(itinerary) +
                     FormatItineraryCarrier(itinerary)));
-                var source = Provider == "aviasales" && PriceIsEstimate
-                    ? " · ориентировочная цена Aviasales"
-                    : "";
+                var source = Provider == "travelpayouts" ? " · кэшированная цена" : "";
                 var itineraryHasFlightDetails = Itineraries.Any(itinerary =>
                     !string.IsNullOrWhiteSpace(itinerary.Carrier)
                     || !string.IsNullOrWhiteSpace(itinerary.FlightNumber));

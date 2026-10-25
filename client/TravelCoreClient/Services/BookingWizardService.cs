@@ -2,6 +2,7 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
 using TravelCoreClient.Models;
+using static System.Net.WebRequestMethods;
 
 namespace TravelCoreClient.Services
 {
@@ -72,7 +73,23 @@ namespace TravelCoreClient.Services
             int paymentId, TestPaymentResultRequestDto request) =>
             PostAsync<TestPaymentResultRequestDto, PaymentOperationDto>(
                 $"payments/{paymentId}/test-result", request);
+        public static Task<BookingDto> AddTravelerAsync(int bookingId, int clientId) =>
+    PostAsync<BookingTravelerRequestDto, BookingDto>(
+        $"bookings/{bookingId}/travelers",
+        new BookingTravelerRequestDto { ClientId = clientId });
 
+        public static Task<BookingDto> RemoveTravelerAsync(int bookingId, int clientId) =>
+            DeleteAsync<BookingDto>($"bookings/{bookingId}/travelers/{clientId}");
+
+        public static Task<BookingDto> RemoveHotelAsync(int bookingId, int itemId) =>
+            DeleteAsync<BookingDto>($"bookings/{bookingId}/hotels/{itemId}");
+
+        private static async Task<T> DeleteAsync<T>(string url)
+        {
+            using var response = await ApiClient.Http.DeleteAsync(url);
+            await ApiErrors.ThrowIfErrorAsync(response);
+            return await ReadResponseAsync<T>(response);
+        }
         private static async Task<T> GetAsync<T>(string url)
         {
             using var response = await ApiClient.Http.GetAsync(url);

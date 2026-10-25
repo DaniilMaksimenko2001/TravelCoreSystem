@@ -434,6 +434,164 @@
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
+                            <!-- Шаг 3: Путешественники -->
+                            <StackPanel x:Name="TravelersPanel" Visibility="Collapsed">
+                                <TextBlock Text="Добавить путешественника" Style="{StaticResource FieldLabel}"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox x:Name="TravelerClientBox" Style="{StaticResource InputStyle}"
+                                              DisplayMemberPath="FullName" SelectedValuePath="Id"/>
+                                    <Button Grid.Column="2" x:Name="TravelerAddButton" Content="Добавить"
+                                            Style="{StaticResource PrimaryButton}" Click="TravelerAdd_Click"/>
+                                </Grid>
+
+                                <TextBlock Text="Путешественники в брони" Margin="0,24,0,8"
+                                           FontSize="15" FontWeight="SemiBold" Foreground="#172B4D"/>
+                                <DataGrid x:Name="TravelersGrid" Height="220" AutoGenerateColumns="False"
+                                          IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Клиент" Binding="{Binding FullName}" Width="*"/>
+                                        <DataGridTextColumn Header="Роль" Binding="{Binding Role}" Width="140"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <Button Content="Удалить выбранного" Margin="0,12,0,0" HorizontalAlignment="Left"
+                                        Style="{StaticResource SecondaryButton}" Click="TravelerRemove_Click"/>
+                                <TextBlock Text="Организатор добавлен автоматически и не удаляется."
+                                           Margin="0,12,0,0" FontSize="12"
+                                           Foreground="{StaticResource MutedBrush}"/>
+                            </StackPanel>
+
+                            <!-- Шаг 4: Отель -->
+                            <StackPanel x:Name="HotelPanel" Visibility="Collapsed">
+                                <TextBlock Text="Отель" Style="{StaticResource FieldLabel}"/>
+                                <ComboBox x:Name="HotelBox" Style="{StaticResource InputStyle}"
+                                          DisplayMemberPath="DisplayName"/>
+
+                                <Grid Margin="0,16,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="16"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="16"/>
+                                        <ColumnDefinition Width="120"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Заезд" Style="{StaticResource FieldLabel}"/>
+                                        <DatePicker x:Name="HotelCheckInPicker" Height="42" Padding="8" FontSize="13"
+                                                    SelectedDateFormat="Short"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Выезд" Style="{StaticResource FieldLabel}"/>
+                                        <DatePicker x:Name="HotelCheckOutPicker" Height="42" Padding="8" FontSize="13"
+                                                    SelectedDateFormat="Short"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="4">
+                                        <TextBlock Text="Номеров" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="HotelRoomsBox" Text="1" Height="42" Padding="8" FontSize="13"
+                                                 VerticalContentAlignment="Center"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Button x:Name="HotelAddButton" Content="Добавить отель" Margin="0,16,0,0"
+                                        HorizontalAlignment="Left" Style="{StaticResource PrimaryButton}"
+                                        Click="HotelAdd_Click"/>
+
+                                <TextBlock Text="Отели в брони" Margin="0,24,0,8"
+                                           FontSize="15" FontWeight="SemiBold" Foreground="#172B4D"/>
+                                <DataGrid x:Name="HotelsGrid" Height="180" AutoGenerateColumns="False"
+                                          IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Отель" Binding="{Binding Description}" Width="*"/>
+                                        <DataGridTextColumn Header="Заезд" Binding="{Binding CheckIn, StringFormat=dd.MM.yyyy}"/>
+                                        <DataGridTextColumn Header="Выезд" Binding="{Binding CheckOut, StringFormat=dd.MM.yyyy}"/>
+                                        <DataGridTextColumn Header="Номеров" Binding="{Binding Rooms}"/>
+                                        <DataGridTextColumn Header="Сумма" Binding="{Binding LineTotal, StringFormat=N2}"/>
+                                        <DataGridTextColumn Header="Валюта" Binding="{Binding Currency}"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <Button Content="Удалить выбранный" Margin="0,12,0,0" HorizontalAlignment="Left"
+                                        Style="{StaticResource SecondaryButton}" Click="HotelRemove_Click"/>
+                                <TextBlock Text="Шаг необязателен: можно нажать «Далее» без отеля."
+                                           Margin="0,12,0,0" FontSize="12"
+                                           Foreground="{StaticResource MutedBrush}"/>
+                            </StackPanel>
+                         <!-- Шаг 5: Перелёт -->
+                            <StackPanel x:Name="FlightPanel" Visibility="Collapsed">
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="16"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="16"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="16"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Откуда (IATA)" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="FlightOriginBox" Height="42" Padding="8" FontSize="13"
+                                                 MaxLength="3" CharacterCasing="Upper" VerticalContentAlignment="Center"
+                                                 ToolTip="Например, SVO или MOW"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Куда (IATA)" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="FlightDestinationBox" Height="42" Padding="8" FontSize="13"
+                                                 MaxLength="3" CharacterCasing="Upper" VerticalContentAlignment="Center"
+                                                 ToolTip="Например, LED"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="4">
+                                        <TextBlock Text="Вылет" Style="{StaticResource FieldLabel}"/>
+                                        <DatePicker x:Name="FlightDeparturePicker" Height="42" Padding="8"
+                                                    FontSize="13" SelectedDateFormat="Short"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="6">
+                                        <TextBlock Text="Возврат" Style="{StaticResource FieldLabel}"/>
+                                        <DatePicker x:Name="FlightReturnPicker" Height="42" Padding="8"
+                                                    FontSize="13" SelectedDateFormat="Short"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                                    <Button x:Name="FlightSearchButton" Content="Найти рейсы"
+                                            Style="{StaticResource PrimaryButton}" Click="FlightSearch_Click"/>
+                                    <Button x:Name="FlightAddButton" Content="Добавить в бронь" Margin="10,0,0,0"
+                                            Style="{StaticResource SecondaryButton}" IsEnabled="False"
+                                            Click="FlightAdd_Click"/>
+                                </StackPanel>
+
+                                <TextBlock x:Name="FlightStatusText" Margin="0,12,0,0" FontSize="12"
+                                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+
+                                <DataGrid x:Name="FlightsGrid" Margin="0,12,0,0" Height="260"
+                                          AutoGenerateColumns="False" IsReadOnly="True"
+                                          SelectionMode="Single" SelectionUnit="FullRow"
+                                          SelectionChanged="FlightsGrid_SelectionChanged">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Маршрут" Binding="{Binding Route}"/>
+                                        <DataGridTextColumn Header="Вылет" Binding="{Binding DepartureDate, StringFormat=dd.MM.yyyy}"/>
+                                        <DataGridTextColumn Header="Возврат" Binding="{Binding ReturnDate, StringFormat=dd.MM.yyyy}"/>
+                                        <DataGridTextColumn Header="Авиакомпания" Binding="{Binding Carrier}"/>
+                                        <DataGridTextColumn Header="Рейс" Binding="{Binding FlightNumber}"/>
+                                        <DataGridTextColumn Header="Пересадки" Binding="{Binding Stops}"/>
+                                        <DataGridTextColumn Header="Цена" Binding="{Binding Price, StringFormat=N2}"/>
+                                        <DataGridTextColumn Header="Валюта" Binding="{Binding Currency}"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+
+                                <TextBlock Text="Шаг необязателен: можно нажать «Далее» без выбора рейса. Цены кэшированные (Travelpayouts), точное время и наличие мест не подтверждены."
+                                           Margin="0,12,0,0" FontSize="12"
+                                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                            </StackPanel>
+
 
                             <!-- Шаги 3–8: временная заглушка, заменяется отдельными панелями -->
                             <StackPanel x:Name="PlaceholderPanel"
