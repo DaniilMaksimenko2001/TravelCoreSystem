@@ -53,6 +53,7 @@ namespace TravelCoreClient.Models
         [JsonPropertyName("cabin_class")] public string CabinClass { get; set; } = "economy";
         [JsonPropertyName("currency")] public string Currency { get; set; } = "RUB";
         [JsonPropertyName("limit")] public int Limit { get; set; } = 20;
+        [JsonPropertyName("passenger_count")] public int PassengerCount { get; set; } = 1;   // новое
     }
 
     public sealed class FlightSearchResponseDto
@@ -104,6 +105,9 @@ namespace TravelCoreClient.Models
         [JsonPropertyName("total_price")]
         [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
         public decimal TotalPrice { get; set; }
+        [JsonPropertyName("price_per_passenger")]
+        [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        public decimal? PricePerPassenger { get; set; }
         [JsonPropertyName("passenger_count")] public int PassengerCount { get; set; }
         [JsonPropertyName("expires_at")] public DateTimeOffset? ExpiresAt { get; set; }
         [JsonPropertyName("price_check_status")] public string PriceCheckStatus { get; set; } = "";

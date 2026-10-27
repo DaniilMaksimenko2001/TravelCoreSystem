@@ -97,10 +97,9 @@ class FlightService:
         ) as client:
             offers, status = await self._search_travelpayouts_safe(request, client)
 
-        offers = self._filter_offers(offers, request)
-        offers.sort(key=lambda offer: offer.total_price)
         offers = offers[: request.limit]
         for offer in offers:
+            offer.is_test = bool(getattr(self.configuration, "flights_test_mode", False))
             offer.selection_token = self._create_selection_token(offer)
         return FlightSearchResponse(offers=offers, providers=[status])
 
@@ -240,6 +239,10 @@ class FlightService:
         if request.return_date is None and return_date is not None:
             return None
 
+        unit_price = amount
+        passengers = request.passenger_count
+        total = (unit_price * passengers).quantize(Decimal("0.01"))
+
         transfers = raw.get("number_of_changes")
         transfers = transfers if isinstance(transfers, int) and transfers >= 0 else None
         carrier = _code(raw.get("airline"))
@@ -286,6 +289,10 @@ class FlightService:
             "Travelpayouts provides cached route-level prices; current availability, "
             "exact schedule and fare are not confirmed."
         ]
+        if passengers > 1:
+            warnings.append(
+                f"Price is the cached single-adult fare multiplied by {passengers} passengers."
+            )
         not_actual = raw.get("actual") is False
         if not_actual:
             warnings.append("Travelpayouts marked this cached price as not actual.")
@@ -298,7 +305,10 @@ class FlightService:
             flight_numbers=[flight_number] if flight_number else [],
             cabin_class=TRIP_CLASS_TO_CABIN.get(raw.get("trip_class"), request.cabin_class),
             currency=currency,
-            total_price=amount,
+            total_price=total,
+            price_per_passenger=unit_price,
+            price_scope="all_passengers" if passengers > 1 else "single_adult",
+            passenger_count=passengers,
             received_at=datetime.now(timezone.utc),
             source_found_at=_parse_datetime(raw.get("found_at")),
             price_check_status="stale" if not_actual else "unsupported",

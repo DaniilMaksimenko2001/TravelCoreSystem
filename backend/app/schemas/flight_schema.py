@@ -17,6 +17,7 @@ class FlightSearchRequest(BaseModel):
     limit: int = Field(default=20, ge=1, le=50)
     max_price: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=2)
     max_stops: int | None = Field(default=None, ge=0, le=8)
+    passenger_count: int = Field(default=1, ge=1, le=9)
 
     @field_validator("origin", "destination")
     @classmethod
@@ -78,13 +79,15 @@ class FlightOffer(BaseModel):
     cabin_class: str | None = None
     currency: str = Field(min_length=3, max_length=3)
     total_price: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
-    price_scope: Literal["single_adult"] = "single_adult"
+    price_per_passenger: Decimal | None = Field(default=None, max_digits=12, decimal_places=2)  # новое
+    price_scope: Literal["single_adult", "all_passengers"] = "single_adult"   # расширили
     passenger_count: int = Field(default=1, ge=1, le=9)
     received_at: datetime
     expires_at: datetime | None = None
     is_cached: bool = True
     source_found_at: datetime | None = None
-    price_check_status: Literal["stale", "unsupported"] = "unsupported"
+    price_check_status: Literal["stale", "unsupported", "verified", "expired"] = "unsupported"
+    is_test: bool = False
     warnings: list[str] = Field(default_factory=list)
     selection_token: str | None = None
 

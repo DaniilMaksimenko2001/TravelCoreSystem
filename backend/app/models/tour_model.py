@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+from sqlalchemy import Unicode
 
 from sqlalchemy import (
     Boolean,
@@ -36,7 +37,7 @@ class Tour(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    name: Mapped[str] = mapped_column(Unicode(150), nullable=False)
     description: Mapped[str | None] = mapped_column(UnicodeText, nullable=True)
     country_id: Mapped[int] = mapped_column(
         ForeignKey("countries.id"), nullable=False, index=True
@@ -79,7 +80,7 @@ class TourLeg(Base):
     country_id: Mapped[int] = mapped_column(
         ForeignKey("countries.id"), nullable=False, index=True
     )
-    city: Mapped[str] = mapped_column(String(100), nullable=False)
+    city: Mapped[str] = mapped_column(Unicode(100), nullable=False)
     arrive_date: Mapped[date] = mapped_column(MSSQLDate, nullable=False)
     depart_date: Mapped[date] = mapped_column(MSSQLDate, nullable=False)
 

@@ -317,7 +317,8 @@ namespace TravelCoreClient
                     Destination = destination,
                     DepartureDate = DateOnly.FromDateTime(dep),
                     ReturnDate = ret,
-                    Limit = 20
+                    Limit = 20,
+                    PassengerCount = Math.Max(1, _booking?.Travelers.Count ?? 1)
                 });
 
                 if (response.Offers.Count == 0)
@@ -360,6 +361,11 @@ namespace TravelCoreClient
                 ShowError("Выберите рейс. Если токен истёк, повторите поиск.");
                 return;
             }
+            if (row.Offer.PassengerCount != _booking.Travelers.Count)
+            {
+                ShowError("Число путешественников изменилось после поиска. Повторите поиск рейсов.");
+                return;
+            }
 
             FlightAddButton.IsEnabled = false;
             try
@@ -373,7 +379,8 @@ namespace TravelCoreClient
                     });
 
                 FlightStatusText.Text =
-                    $"Рейс добавлен: {row.Route}, {row.Price:N2} {row.Currency}. " +
+                    $"Рейс добавлен: {row.Route}, {row.Price:N2} {row.Currency} " +
+                    $"({row.Offer.PassengerCount} пасс.). " +
                     $"Итого по брони: {_booking.TotalPrice:N2} {_booking.Currency}.";
             }
             catch (Exception ex)
@@ -509,6 +516,8 @@ namespace TravelCoreClient
                     t.ClientId == _booking.OrganizerClientId ? "Организатор" : "Путешественник"))
                 .ToList();
 
+            TravelerClientBox.DisplayMemberPath = nameof(ClientDto.FullName);
+            TravelerClientBox.SelectedValuePath = nameof(ClientDto.Id);
             TravelerClientBox.ItemsSource = _clients.Where(c => !inBooking.Contains(c.Id)).ToList();
             TravelerClientBox.SelectedIndex = -1;
         }
@@ -563,15 +572,37 @@ namespace TravelCoreClient
             HotelCheckOutPicker.SelectedDate ??= BookingReturnDatePicker.SelectedDate;
             RefreshHotels();
 
+            // Если выбран тур, но страна не определена (например, при восстановлении брони) — выходим
             if (DestinationBox.SelectedItem is not BookingTourDto tour) return;
-            if (_hotelsLoadedForCountry == tour.CountryId) return;
+
+            // Уже загружали отели для этой страны и список не пустой — повторно не грузим
+            if (_hotelsLoadedForCountry == tour.CountryId && HotelBox.Items.Count > 0) return;
 
             try
             {
-                HotelBox.ItemsSource = await BookingWizardService.GetHotelsAsync(tour.CountryId);
+                var hotels = (await BookingWizardService.GetHotelsAsync(tour.CountryId))?.ToList()
+                             ?? new List<BookingHotelDto>();
+
+                System.Diagnostics.Debug.WriteLine(
+                    $"[Hotels] CountryId={tour.CountryId}, loaded={hotels.Count}");
+
+                // Подставьте реальное имя свойства с названием отеля в BookingHotelDto
+                HotelBox.DisplayMemberPath = nameof(BookingHotelDto.Name);
+                HotelBox.SelectedValuePath = nameof(BookingHotelDto.Id);
+                HotelBox.ItemsSource = hotels;
+                HotelBox.SelectedIndex = -1;
+
+                // Запоминаем страну только при успешной загрузке
                 _hotelsLoadedForCountry = tour.CountryId;
+
+                if (hotels.Count == 0)
+                    ShowError("Для страны выбранного тура нет доступных отелей.");
             }
-            catch (Exception ex) { ShowError($"Не удалось загрузить отели: {ex.Message}"); }
+            catch (Exception ex)
+            {
+                _hotelsLoadedForCountry = -1; // чтобы при следующем заходе на шаг попробовать снова
+                ShowError($"Не удалось загрузить отели: {ex.Message}");
+            }
         }
 
         private void RefreshHotels()
