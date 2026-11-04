@@ -8,8 +8,8 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
-    Text,
     Unicode,
+    UnicodeText,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -79,7 +79,7 @@ class Booking(Base):
         DateTime, nullable=False, default=_utc_now_naive, onupdate=_utc_now_naive
     )
     suspended_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    suspension_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    suspension_reason: Mapped[str | None] = mapped_column(UnicodeText, nullable=True)
     suspended_from_status: Mapped[str | None] = mapped_column(String(30), nullable=True)
     resumed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     resume_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -187,7 +187,7 @@ class BookingItem(Base):
         ForeignKey("bookings.id", ondelete="CASCADE"), nullable=False, index=True
     )
     item_type: Mapped[str] = mapped_column(String(30), nullable=False)
-    description: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str] = mapped_column(Unicode(200), nullable=False)
     reference_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     unit_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
@@ -218,4 +218,4 @@ class BookingStatusHistory(Base):
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     changed_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=_utc_now_naive)
-    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reason: Mapped[str | None] = mapped_column(UnicodeText, nullable=True)
