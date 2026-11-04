@@ -593,17 +593,106 @@
                             </StackPanel>
 
 
-                            <!-- Шаги 3–8: временная заглушка, заменяется отдельными панелями -->
+                            <!-- Шаги 6–8 -->
                             <StackPanel x:Name="PlaceholderPanel"
                                         Visibility="Collapsed">
-                                <Border Padding="16"
-                                        Background="{StaticResource SurfaceBrush}"
-                                        CornerRadius="8">
-                                    <TextBlock x:Name="PlaceholderText"
+                                <StackPanel x:Name="PaymentPanel" Visibility="Collapsed">
+                                    <TextBlock Text="Итоговая сумма бронирования"
+                                               Style="{StaticResource FieldLabel}"/>
+                                    <Border Padding="16"
+                                            Background="{StaticResource SurfaceBrush}"
+                                            BorderBrush="{StaticResource BorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="8">
+                                        <TextBlock x:Name="PaymentTotalText"
+                                                   FontSize="22"
+                                                   FontWeight="Bold"
+                                                   Foreground="{StaticResource NavyBrush}"/>
+                                    </Border>
+                                    <TextBlock x:Name="PaymentStatusText"
+                                               Margin="0,14,0,0"
                                                FontSize="13"
+                                               TextWrapping="Wrap"
+                                               Foreground="{StaticResource MutedBrush}"/>
+                                    <StackPanel Margin="0,18,0,0"
+                                                Orientation="Horizontal">
+                                        <Button x:Name="PaymentSuccessButton"
+                                                Content="Оплатить (тестовый успех)"
+                                                Style="{StaticResource PrimaryButton}"
+                                                Click="PaymentSuccess_Click"/>
+                                        <Button x:Name="PaymentFailureButton"
+                                                Margin="10,0,0,0"
+                                                Content="Смоделировать отказ"
+                                                Style="{StaticResource SecondaryButton}"
+                                                Click="PaymentFailure_Click"/>
+                                    </StackPanel>
+                                    <TextBlock Text="Результат тестовой оплаты обрабатывается backend и при успехе подтверждает бронирование."
+                                               Margin="0,12,0,0"
+                                               FontSize="12"
                                                Foreground="{StaticResource MutedBrush}"
                                                TextWrapping="Wrap"/>
-                                </Border>
+                                </StackPanel>
+
+                                <StackPanel x:Name="ConfirmationPanel"
+                                            Visibility="Collapsed">
+                                    <TextBlock Text="Результат подтверждения"
+                                               Style="{StaticResource FieldLabel}"/>
+                                    <Border Padding="16"
+                                            Background="{StaticResource SurfaceBrush}"
+                                            BorderBrush="{StaticResource BorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="8">
+                                        <StackPanel>
+                                            <TextBlock x:Name="ConfirmationStatusText"
+                                                       FontSize="18"
+                                                       FontWeight="Bold"
+                                                       Foreground="{StaticResource NavyBrush}"/>
+                                            <TextBlock x:Name="ConfirmationDetailsText"
+                                                       Margin="0,10,0,0"
+                                                       FontSize="13"
+                                                       TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <StackPanel x:Name="DocumentsPanel"
+                                            Visibility="Collapsed">
+                                    <TextBlock Text="Итоговая информация по бронированию"
+                                               Style="{StaticResource FieldLabel}"/>
+                                    <Border Padding="16"
+                                            Background="{StaticResource SurfaceBrush}"
+                                            BorderBrush="{StaticResource BorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="8">
+                                        <TextBlock x:Name="DocumentsDetailsText"
+                                                   FontSize="13"
+                                                   TextWrapping="Wrap"/>
+                                    </Border>
+                                    <TextBlock Text="Состав бронирования"
+                                               Margin="0,20,0,8"
+                                               FontSize="15"
+                                               FontWeight="SemiBold"
+                                               Foreground="#172B4D"/>
+                                    <DataGrid x:Name="DocumentsItemsGrid"
+                                              MinHeight="120"
+                                              MaxHeight="240"
+                                              AutoGenerateColumns="False"
+                                              IsReadOnly="True"
+                                              SelectionMode="Single"
+                                              SelectionUnit="FullRow">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Тип" Binding="{Binding ItemType}" Width="110"/>
+                                            <DataGridTextColumn Header="Описание" Binding="{Binding Description}" Width="*"/>
+                                            <DataGridTextColumn Header="Сумма" Binding="{Binding LineTotal, StringFormat=N2}" Width="120"/>
+                                            <DataGridTextColumn Header="Валюта" Binding="{Binding Currency}" Width="90"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                    <TextBlock Text="Файлы документов для бронирования backend не возвращает."
+                                               Margin="0,12,0,0"
+                                               FontSize="12"
+                                               Foreground="{StaticResource MutedBrush}"
+                                               TextWrapping="Wrap"/>
+                                </StackPanel>
                             </StackPanel>
 
                         </Grid>

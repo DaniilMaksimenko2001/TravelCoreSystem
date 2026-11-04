@@ -301,7 +301,9 @@ namespace TravelCoreClient.Models
     public sealed class PaymentDto
     {
         [JsonPropertyName("id")] public int Id { get; set; }
-        [JsonPropertyName("amount")] public decimal Amount { get; set; }
+        [JsonPropertyName("amount")]
+        [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        public decimal Amount { get; set; }
         [JsonPropertyName("currency")] public string Currency { get; set; } = "";
         [JsonPropertyName("status")] public string Status { get; set; } = "";
         [JsonPropertyName("is_test")] public bool IsTest { get; set; }

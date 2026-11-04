@@ -71,6 +71,8 @@ namespace TravelCoreClient
         private int _currentStep = 1;
         private bool _toursLoaded;
         private BookingDto? _booking;
+        private bool _paymentSucceeded;
+        private bool _confirmationLoaded;
 
         private async Task LoadClientsAsync()
         {
@@ -189,6 +191,24 @@ namespace TravelCoreClient
                         await AdvanceToAsync(3);
                         break;
 
+                    case 6:
+                        if (!_paymentSucceeded)
+                        {
+                            ShowError("Сначала завершите оплату.");
+                            return;
+                        }
+                        await AdvanceToAsync(7);
+                        break;
+
+                    case 7:
+                        if (!_confirmationLoaded || _booking?.Status != "confirmed")
+                        {
+                            ShowError("Бронирование ещё не подтверждено.");
+                            return;
+                        }
+                        await AdvanceToAsync(8);
+                        break;
+
                     case LastStep:
                         NavigationService?.GoBack();
                         break;
@@ -204,7 +224,7 @@ namespace TravelCoreClient
             }
             finally
             {
-                NextButton.IsEnabled = true;
+                UpdateNextButton();
             }
         }
 
@@ -230,12 +250,13 @@ namespace TravelCoreClient
             HotelPanel.Visibility = step == 4 ? Visibility.Visible : Visibility.Collapsed;
             FlightPanel.Visibility = step == 5 ? Visibility.Visible : Visibility.Collapsed;
             PlaceholderPanel.Visibility = step >= 6 ? Visibility.Visible : Visibility.Collapsed;
+            PaymentPanel.Visibility = step == 6 ? Visibility.Visible : Visibility.Collapsed;
+            ConfirmationPanel.Visibility = step == 7 ? Visibility.Visible : Visibility.Collapsed;
+            DocumentsPanel.Visibility = step == 8 ? Visibility.Visible : Visibility.Collapsed;
 
             if (step == 3) RefreshTravelers();
             if (step == 4) _ = PrepareHotelStepAsync();
             if (step == 5) PrepareFlightStep();
-            if (step >= 6)
-                PlaceholderText.Text = $"{StepTexts[step - 1].Title}: раздел в разработке.";
 
             CurrentStepTitle.Text = StepTexts[step - 1].Title;
             CurrentStepDescription.Text = StepTexts[step - 1].Description;
@@ -246,6 +267,153 @@ namespace TravelCoreClient
 
             HideError();
             UpdateStepper();
+            UpdateNextButton();
+
+            if (step == 6)
+                PreparePaymentStep();
+            else if (step == 7)
+                _ = LoadConfirmationAsync();
+            else if (step == 8)
+                _ = LoadDocumentsAsync();
+        }
+
+        private void UpdateNextButton()
+        {
+            NextButton.IsEnabled = _currentStep switch
+            {
+                6 => _paymentSucceeded,
+                7 => _confirmationLoaded && _booking?.Status == "confirmed",
+                _ => true
+            };
+        }
+
+        private void PreparePaymentStep()
+        {
+            if (_booking == null)
+                return;
+
+            PaymentTotalText.Text = $"{_booking.TotalPrice:N2} {_booking.Currency}";
+            PaymentStatusText.Text = _paymentSucceeded
+                ? $"Оплата выполнена. Статус бронирования: {_booking.Status}."
+                : $"Статус бронирования: {_booking.Status}.";
+            PaymentSuccessButton.IsEnabled = !_paymentSucceeded;
+            PaymentFailureButton.IsEnabled = !_paymentSucceeded;
+        }
+
+        private async void PaymentSuccess_Click(object sender, RoutedEventArgs e) =>
+            await ProcessPaymentAsync("succeeded");
+
+        private async void PaymentFailure_Click(object sender, RoutedEventArgs e) =>
+            await ProcessPaymentAsync("failed");
+
+        private async Task ProcessPaymentAsync(string outcome)
+        {
+            HideError();
+            if (_booking == null)
+            {
+                ShowError("Сначала создайте бронирование.");
+                return;
+            }
+
+            PaymentSuccessButton.IsEnabled = false;
+            PaymentFailureButton.IsEnabled = false;
+
+            try
+            {
+                var payment = await BookingWizardService.CreateTestPaymentAsync(
+                    _booking.Id,
+                    Guid.NewGuid().ToString("N"));
+                var result = await BookingWizardService.ProcessTestPaymentAsync(
+                    payment.Payment.Id,
+                    new TestPaymentResultRequestDto
+                    {
+                        EventId = Guid.NewGuid().ToString("N"),
+                        Outcome = outcome,
+                        Reason = outcome == "failed" ? "declined" : null
+                    });
+
+                _paymentSucceeded =
+                    result.Payment.Status == "succeeded" &&
+                    result.BookingStatus == "confirmed";
+                PaymentStatusText.Text =
+                    $"Результат оплаты: {result.Payment.Status}. Статус бронирования: {result.BookingStatus}.";
+                _booking = await BookingWizardService.GetBookingAsync(_booking.Id);
+                PaymentTotalText.Text = $"{_booking.TotalPrice:N2} {_booking.Currency}";
+                UpdateNextButton();
+            }
+            catch (Exception ex)
+            {
+                ShowError($"Не удалось выполнить оплату: {ex.Message}");
+                PaymentStatusText.Text = "Результат оплаты не получен.";
+            }
+            finally
+            {
+                PaymentSuccessButton.IsEnabled = !_paymentSucceeded;
+                PaymentFailureButton.IsEnabled = !_paymentSucceeded;
+                UpdateNextButton();
+            }
+        }
+
+        private async Task LoadConfirmationAsync()
+        {
+            _confirmationLoaded = false;
+            ConfirmationStatusText.Text = "Загрузка статуса...";
+            ConfirmationDetailsText.Text = "";
+            UpdateNextButton();
+
+            if (_booking == null)
+            {
+                ShowError("Бронирование не найдено.");
+                return;
+            }
+
+            try
+            {
+                _booking = await BookingWizardService.GetBookingAsync(_booking.Id);
+                ConfirmationStatusText.Text = _booking.Status == "confirmed"
+                    ? "Бронирование подтверждено"
+                    : $"Статус бронирования: {_booking.Status}";
+                ConfirmationDetailsText.Text =
+                    $"Бронь №{_booking.Id}\n" +
+                    $"Итого: {_booking.TotalPrice:N2} {_booking.Currency}\n" +
+                    $"Даты: {_booking.DepartureDate:dd.MM.yyyy} — {_booking.ReturnDate:dd.MM.yyyy}";
+                _confirmationLoaded = _booking.Status == "confirmed";
+                if (!_confirmationLoaded)
+                    ShowError("Успешная оплата ещё не подтверждена сервером.");
+            }
+            catch (Exception ex)
+            {
+                ShowError($"Не удалось загрузить подтверждение: {ex.Message}");
+            }
+            finally
+            {
+                UpdateNextButton();
+            }
+        }
+
+        private async Task LoadDocumentsAsync()
+        {
+            if (_booking == null)
+            {
+                ShowError("Бронирование не найдено.");
+                return;
+            }
+
+            try
+            {
+                _booking = await BookingWizardService.GetBookingAsync(_booking.Id);
+                DocumentsDetailsText.Text =
+                    $"Бронь №{_booking.Id}\n" +
+                    $"Статус: {_booking.Status}\n" +
+                    $"Сумма: {_booking.TotalPrice:N2} {_booking.Currency}\n" +
+                    $"Даты поездки: {_booking.DepartureDate:dd.MM.yyyy} — {_booking.ReturnDate:dd.MM.yyyy}\n" +
+                    $"Путешественники: {string.Join(", ", _booking.Travelers.Select(t => $"Клиент #{t.ClientId}"))}";
+                DocumentsItemsGrid.ItemsSource = _booking.Items;
+            }
+            catch (Exception ex)
+            {
+                ShowError($"Не удалось загрузить данные бронирования: {ex.Message}");
+            }
         }
         // ───────────── Шаг 5: перелёт ─────────────
 
