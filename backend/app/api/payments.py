@@ -30,6 +30,16 @@ router = APIRouter(tags=["Payments"])
 payment_access = Depends(require_role("admin", "manager"))
 
 
+@router.get(
+    "/payments",
+    response_model=list[PaymentRead],
+    dependencies=[payment_access],
+)
+async def list_payments(session: Session = Depends(get_db)) -> list[PaymentRead]:
+    payments = await PaymentService(session).list_all()
+    return [PaymentRead.model_validate(payment) for payment in payments]
+
+
 def _raise_payment_error(exc: Exception) -> None:
     if isinstance(exc, NotFoundError):
         raise HTTPException(

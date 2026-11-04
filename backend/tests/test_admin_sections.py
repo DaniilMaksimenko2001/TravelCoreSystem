@@ -1,0 +1,248 @@
+from collections.abc import Generator
+from datetime import date, datetime
+from decimal import Decimal
+from types import SimpleNamespace
+
+import pytest
+from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.api.payments import router as payments_router
+from app.api.reports import router as reports_router
+from app.api.users import router as users_router
+from app.core.dependencies import get_db
+from app.core.security import get_current_user
+from app.db.tables import Base, register_models
+from app.models.booking_model import Booking
+from app.models.client_model import Client
+from app.models.country_model import Country
+from app.models.payment_model import Payment
+from app.models.tour_model import Tour
+from app.models.user_model import User, UserRole
+
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+
+
+@pytest.fixture
+def session() -> Generator[Session, None, None]:
+    register_models()
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    testing_session = sessionmaker(bind=engine)()
+    country = Country(name="Canada", code="CAN")
+    client = Client(
+        name="Alex",
+        surname="Ivanov",
+        email="alex@example.com",
+        phone="123",
+        passport="P-100",
+    )
+    testing_session.add_all([country, client])
+    testing_session.flush()
+    tour = Tour(
+        name="Rockies",
+        country_id=country.id,
+        duration_days=7,
+        base_price=Decimal("100.00"),
+        is_active=True,
+        type="hot",
+        seats_total=10,
+        hot_until=date(2025, 1, 1),
+        start_date=date(2025, 2, 1),
+        end_date=date(2025, 2, 8),
+    )
+    testing_session.add(tour)
+    testing_session.flush()
+
+    booking_data = [
+        ("confirmed", Decimal("300.00"), datetime(2025, 1, 10, 9, 0)),
+        ("cancelled", Decimal("150.00"), datetime(2025, 2, 10, 9, 0)),
+    ]
+    bookings = [
+        Booking(
+            organizer_client_id=client.id,
+            tour_id=tour.id,
+            status=booking_status,
+            current_step="documents",
+            total_price=price,
+            currency="RUB",
+            created_at=created_at,
+            updated_at=created_at,
+            resume_count=0,
+        )
+        for booking_status, price, created_at in booking_data
+    ]
+    users = [
+        User(
+            username=username,
+            name="Test",
+            surname="User",
+            email=f"{username}@example.com",
+            password_hash="secret-hash",
+            role=role,
+            is_active=True,
+            created_at=datetime(2025, 1, 1),
+            updated_at=datetime(2025, 1, 1),
+        )
+        for username, role in (
+            ("admin", UserRole.ADMIN),
+            ("manager", UserRole.MANAGER),
+        )
+    ]
+    testing_session.add_all([*bookings, *users])
+    testing_session.flush()
+    testing_session.add_all(
+        [
+            Payment(
+                booking_id=bookings[0].id,
+                public_id="payment-old",
+                amount=Decimal("300.00"),
+                currency="RUB",
+                status="succeeded",
+                is_test=True,
+                requires_manual_review=False,
+                created_at=datetime(2025, 1, 11),
+                updated_at=datetime(2025, 1, 11),
+                expires_at=datetime(2025, 1, 12),
+                completed_at=datetime(2025, 1, 11),
+            ),
+            Payment(
+                booking_id=bookings[1].id,
+                public_id="payment-new",
+                amount=Decimal("150.00"),
+                currency="RUB",
+                status="failed",
+                is_test=True,
+                requires_manual_review=False,
+                created_at=datetime(2025, 2, 11),
+                updated_at=datetime(2025, 2, 11),
+                expires_at=datetime(2025, 2, 12),
+                completed_at=datetime(2025, 2, 11),
+            ),
+        ]
+    )
+    testing_session.commit()
+    try:
+        yield testing_session
+    finally:
+        testing_session.close()
+        engine.dispose()
+
+
+@pytest.fixture
+def client(session: Session) -> Generator[TestClient, None, None]:
+    app = FastAPI()
+    app.include_router(payments_router)
+    app.include_router(reports_router)
+    app.include_router(users_router)
+
+    def override_get_db() -> Generator[Session, None, None]:
+        yield session
+
+    def override_current_user(
+        token: str = Depends(oauth2_scheme),
+    ) -> SimpleNamespace:
+        if token not in {"admin-token", "manager-token", "viewer-token"}:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid token",
+            )
+        role = (
+            UserRole.ADMIN
+            if token == "admin-token"
+            else UserRole.MANAGER
+            if token == "manager-token"
+            else SimpleNamespace(value="viewer")
+        )
+        return SimpleNamespace(role=role)
+
+    app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_current_user] = override_current_user
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def headers(role: str = "manager") -> dict[str, str]:
+    return {"Authorization": f"Bearer {role}-token"}
+
+
+def test_list_payments_returns_all_fields_in_creation_order(client: TestClient) -> None:
+    response = client.get("/payments", headers=headers())
+
+    assert response.status_code == 200
+    payments = response.json()
+    assert [payment["public_id"] for payment in payments] == [
+        "payment-new",
+        "payment-old",
+    ]
+    assert set(payments[0]) == {
+        "id",
+        "booking_id",
+        "public_id",
+        "amount",
+        "currency",
+        "status",
+        "is_test",
+        "requires_manual_review",
+        "created_at",
+        "updated_at",
+        "expires_at",
+        "completed_at",
+    }
+
+
+def test_list_users_is_admin_only_and_excludes_password_hash(client: TestClient) -> None:
+    response = client.get("/users", headers=headers("admin"))
+
+    assert response.status_code == 200
+    users = response.json()
+    assert {user["username"] for user in users} == {"admin", "manager"}
+    assert set(users[0]) == {
+        "id",
+        "username",
+        "name",
+        "surname",
+        "patronym",
+        "email",
+        "role",
+        "is_active",
+        "created_at",
+        "updated_at",
+    }
+    assert "password_hash" not in users[0]
+    assert client.get("/users", headers=headers("manager")).status_code == 403
+
+
+def test_booking_report_applies_creation_date_range_and_returns_country_totals(
+    client: TestClient,
+) -> None:
+    response = client.get(
+        "/reports/bookings?date_from=2025-01-01&date_to=2025-01-31",
+        headers=headers(),
+    )
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {
+            "country_id": 1,
+            "country_name": "Canada",
+            "bookings_total": 1,
+            "bookings_confirmed": 1,
+            "bookings_cancelled": 0,
+            "revenue": "300.00",
+            "currency": "RUB",
+        }
+    ]
+    assert client.get(
+        "/reports/bookings?date_from=2025-02-01&date_to=2025-01-01",
+        headers=headers(),
+    ).status_code == 422

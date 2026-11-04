@@ -19,7 +19,11 @@ namespace TravelCoreClient
             UserRoleText.Text = Session.RoleDisplayName;
             CountriesButton.Visibility = Session.IsInRole("admin")
                 ? Visibility.Visible : Visibility.Collapsed;
-            PaymentsButton.Visibility = Session.IsInRole("admin", "accountant")
+            PaymentsButton.Visibility = Session.IsInRole("admin", "manager")
+                ? Visibility.Visible : Visibility.Collapsed;
+            ReportsButton.Visibility = Session.IsInRole("admin", "manager")
+                ? Visibility.Visible : Visibility.Collapsed;
+            UsersButton.Visibility = Session.IsInRole("admin")
                 ? Visibility.Visible : Visibility.Collapsed;
         }
 
@@ -39,13 +43,13 @@ namespace TravelCoreClient
             Navigate(BookingsButton, new BookingsPage());
 
         private void OpenPaymentsPage(object sender, RoutedEventArgs e) =>
-            Navigate(PaymentsButton, new UnavailableSectionPage("Платежи", "Управление платежами и статусами оплат"));
+            Navigate(PaymentsButton, new PaymentsPage());
 
         private void OpenReportsPage(object sender, RoutedEventArgs e) =>
-            Navigate(ReportsButton, new UnavailableSectionPage("Отчёты", "Выручка и бронирования за выбранный период"));
+            Navigate(ReportsButton, new ReportsPage());
 
         private void OpenUsersPage(object sender, RoutedEventArgs e) =>
-            Navigate(UsersButton, new UnavailableSectionPage("Пользователи", "Сотрудники, роли и доступ к системе"));
+            Navigate(UsersButton, new UsersPage());
 
         private void Navigate(ToggleButton activeButton, Page page)
         {

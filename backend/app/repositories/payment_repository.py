@@ -52,6 +52,10 @@ class PaymentRepository:
         )
         return list(self.session.scalars(statement).all())
 
+    def list_all(self) -> list[Payment]:
+        statement = select(Payment).order_by(Payment.created_at.desc(), Payment.id.desc())
+        return list(self.session.scalars(statement).all())
+
     def get_event(self, source: str, event_id: str) -> PaymentWebhookEvent | None:
         statement = select(PaymentWebhookEvent).where(
             PaymentWebhookEvent.source == source,

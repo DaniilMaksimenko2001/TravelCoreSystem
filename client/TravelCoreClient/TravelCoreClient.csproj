@@ -27,6 +27,9 @@
 		<Page Include="UI\Tours\ToursPage.xaml" />
 		<Page Include="UI\Bookings\BookingsPage.xaml" />
 		<Page Include="UI\Bookings\AddBookingPage.xaml" />
+		<Page Include="UI\Payments\PaymentsPage.xaml" />
+		<Page Include="UI\Reports\ReportsPage.xaml" />
+		<Page Include="UI\Users\UsersPage.xaml" />
 		<Page Include="UI\Tours\TourCreatePage.xaml" />
 	</ItemGroup>
 	<ItemGroup>

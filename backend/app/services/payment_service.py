@@ -169,6 +169,9 @@ class PaymentService:
     async def list_for_booking(self, booking_id: int) -> list[Payment]:
         return await run_in_threadpool(self._list_for_booking_sync, booking_id)
 
+    async def list_all(self) -> list[Payment]:
+        return await run_in_threadpool(self.repository.list_all)
+
     def _list_for_booking_sync(self, booking_id: int) -> list[Payment]:
         if self.session.get(Booking, booking_id) is None:
             raise NotFoundError(f"Booking with id {booking_id} was not found")

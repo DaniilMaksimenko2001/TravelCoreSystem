@@ -617,7 +617,7 @@
                                     <StackPanel Margin="0,18,0,0"
                                                 Orientation="Horizontal">
                                         <Button x:Name="PaymentSuccessButton"
-                                                Content="Оплатить (тестовый успех)"
+                                                Content="Оплатить"
                                                 Style="{StaticResource PrimaryButton}"
                                                 Click="PaymentSuccess_Click"/>
                                         <Button x:Name="PaymentFailureButton"
