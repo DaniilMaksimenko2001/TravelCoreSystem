@@ -47,7 +47,7 @@
         <Setter Property="MinHeight" Value="118"/>
     </Style>
     <Style x:Key="ButtonBaseStyle" TargetType="Button">
-        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="FontFamily" Value="Malgun Gothic"/>
         <Setter Property="FontSize" Value="15"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Padding" Value="20,10"/>
