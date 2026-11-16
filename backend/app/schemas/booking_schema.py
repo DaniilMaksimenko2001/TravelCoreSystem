@@ -183,6 +183,7 @@ class BookingRead(BaseModel):
     resume_count: int
     travelers: list[BookingTravelerRead]
     items: list[BookingItemRead]
+    warnings: list[str] = Field(default_factory=list)
 
     @field_serializer("total_price", when_used="json")
     def serialize_total_price(self, value: Decimal) -> str:

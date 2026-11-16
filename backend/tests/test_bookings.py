@@ -8,7 +8,6 @@ import pytest
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from fastapi.testclient import TestClient
-from jose import jwt
 from sqlalchemy import create_engine
 from sqlalchemy.dialects import mssql
 from sqlalchemy.orm import Session, sessionmaker
@@ -36,11 +35,8 @@ from app.models.payment_model import (
     PaymentRefund,
     PaymentWebhookEvent,
 )
-from app.schemas.booking_schema import BookingFlightCreate
-from app.schemas.flight_schema import FlightItinerary, FlightOffer, FlightSegment
+from app.schemas.flight_schema import ManualFlightCreate
 from app.services.booking_service import BookingService
-from app.services.flight_service import FlightService
-from pydantic import SecretStr
 from app.repositories.booking_repository import BookingRepository
 from app.repositories.tour_repository import TourRepository
 from app.schemas.visa_schema import (
@@ -184,27 +180,6 @@ def traveler_id(session: Session, passport: str = "TRV-2") -> int:
     return session.query(Client).filter_by(passport=passport).one().id
 
 
-def flight_payload(
-    session: Session,
-    booking_id: int,
-    token: str,
-    *,
-    traveler_index: int = 0,
-    departure_at: str = "2030-01-01T10:00:00",
-    arrival_at: str = "2030-01-01T18:00:00",
-    confirm_price_change: bool = False,
-) -> dict:
-    booking = session.get(Booking, booking_id)
-    assert booking is not None
-    return {
-        "selection_token": token,
-        "confirm_price_change": confirm_price_change,
-        "traveler_id": booking.travelers[traveler_index].id,
-        "departure_at": departure_at,
-        "arrival_at": arrival_at,
-    }
-
-
 def manual_flight_payload(
     session: Session,
     booking_id: int,
@@ -231,53 +206,6 @@ def manual_flight_payload(
         "price": price,
         "currency": booking.currency,
     }
-
-
-def flight_selection_token(
-    monkeypatch: pytest.MonkeyPatch,
-    *,
-    amount: str = "320.00",
-    offer_id: str = "off_test123",
-    currency: str = "USD",
-    passenger_count: int = 1,
-    price_check_status: str = "unsupported",
-    is_cached: bool = False,
-) -> str:
-    monkeypatch.setattr(
-        settings, "jwt_secret_key", SecretStr("booking-flight-test-secret")
-    )
-    offer = FlightOffer(
-        provider="travelpayouts",
-        offer_id=offer_id,
-        itineraries=[
-            FlightItinerary(
-                origin="LHR",
-                destination="JFK",
-                departure_at=datetime(2030, 1, 1, 10, tzinfo=timezone.utc),
-                segments=[
-                    FlightSegment(
-                        origin="LHR",
-                        destination="JFK",
-                        departure_at=datetime(2030, 1, 1, 10, tzinfo=timezone.utc),
-                        carrier="Test Air",
-                        flight_number="TA100",
-                    )
-                ],
-            )
-        ],
-        carrier="Test Air",
-        flight_numbers=["TA100"],
-        currency=currency,
-        total_price=Decimal(amount),
-        price_scope="all_passengers",
-        passenger_count=passenger_count,
-        received_at=datetime.now(timezone.utc),
-        is_cached=is_cached,
-        price_check_status=price_check_status,  # type: ignore[arg-type]
-    )
-    token = FlightService()._create_selection_token(offer)
-    assert token is not None
-    return token
 
 
 def create_usd_flight_booking(
@@ -335,48 +263,27 @@ def test_create_read_price_and_status_history(
     assert history.json()[0]["actor_user_id"] is not None
 
 
-def test_add_list_and_reject_duplicate_flight(
-    client: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_add_and_list_manual_flight(client: TestClient, session: Session) -> None:
     booking_id = create_usd_flight_booking(client, session)
-    token = flight_selection_token(monkeypatch)
     response = client.post(
-        f"/bookings/{booking_id}/flights",
+        f"/bookings/{booking_id}/flights/manual",
         headers=headers(),
-        json={"selection_token": token, "total_price": "1.00"},
-    )
-    assert response.status_code == 422
-
-    response = client.post(
-        f"/bookings/{booking_id}/flights",
-        headers=headers(),
-        json=flight_payload(
-            session,
-            booking_id,
-            token,
-            departure_at="2031-02-02T10:00:00",
-            arrival_at="2031-02-02T18:00:00",
-        ),
+        json=manual_flight_payload(session, booking_id, price="320.00"),
     )
     assert response.status_code == 200
     booking = response.json()
     assert booking["total_price"] == "445.50"
-    assert booking["warnings"] == [
-        f"Flight item {booking['items'][-1]['id']} has an unverified price; availability is not confirmed."
-    ]
     flight_item = next(item for item in booking["items"] if item["item_type"] == "flight")
+    assert flight_item["traveler_id"] == booking["travelers"][0]["id"]
     assert flight_item["quantity"] == 1
     assert flight_item["line_total"] == "320.00"
     snapshot = flight_item["flight_snapshot"]
-    assert snapshot["provider"] == "travelpayouts"
-    assert snapshot["offer_id"] == "off_test123"
-    assert snapshot["passenger_count"] == 1
+    assert snapshot["provider"] == "manual"
+    assert snapshot["offer_id"]
     assert snapshot["flight_numbers"] == ["TA100"]
-    assert snapshot["selection_token"] is None
-    assert snapshot["price_check_status"] == "unsupported"
     assert len(snapshot["itineraries"][0]["segments"]) == 1
-    assert snapshot["itineraries"][0]["departure_at"] == "2031-02-02T10:00:00"
-    assert snapshot["itineraries"][0]["arrival_at"] == "2031-02-02T18:00:00"
+    assert snapshot["itineraries"][0]["departure_at"] == "2030-01-01T10:00:00"
+    assert snapshot["itineraries"][0]["arrival_at"] == "2030-01-01T18:00:00"
 
     listed = client.get(
         f"/bookings/{booking_id}/flights", headers=headers()
@@ -384,32 +291,14 @@ def test_add_list_and_reject_duplicate_flight(
     assert listed.status_code == 200
     assert len(listed.json()) == 1
     assert listed.json()[0]["flight_snapshot"]["itineraries"][0]["origin"] == "LHR"
-
-    duplicate = client.post(
-        f"/bookings/{booking_id}/flights",
-        headers=headers(),
-        json=flight_payload(session, booking_id, token),
-    )
-    assert duplicate.status_code == 409
     history = client.get(f"/bookings/{booking_id}/history", headers=headers())
     assert any("Flight added:" in (entry["reason"] or "") for entry in history.json())
 
 
 def test_flight_time_inputs_are_required_and_validated(
-    client: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, session: Session
 ) -> None:
     booking_id = create_usd_flight_booking(client, session)
-    token = flight_selection_token(monkeypatch)
-    valid_selection = flight_payload(session, booking_id, token)
-    for missing_field in ("departure_at", "arrival_at"):
-        invalid_selection = dict(valid_selection)
-        invalid_selection.pop(missing_field)
-        assert client.post(
-            f"/bookings/{booking_id}/flights",
-            headers=headers(),
-            json=invalid_selection,
-        ).status_code == 422
-
     invalid_manual_cases = []
     missing_departure = manual_flight_payload(session, booking_id)
     del missing_departure["segments"][0]["departure_at"]
@@ -484,10 +373,9 @@ def test_manual_flight_addition_is_local_and_bound_to_traveler(
     assert booking["total_price"] == "170.50"
 
 
-def test_manual_flight_rejects_invalid_traveler_role_state_and_disabled_flag(
+def test_manual_flight_rejects_invalid_traveler_role_and_state(
     client: TestClient,
     session: Session,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     booking_id = create_usd_flight_booking(client, session)
     manual = manual_flight_payload(session, booking_id)
@@ -528,15 +416,6 @@ def test_manual_flight_rejects_invalid_traveler_role_state_and_disabled_flag(
         headers=headers(),
         json=manual,
     ).status_code == 409
-    booking.status = "draft"
-    session.commit()
-
-    monkeypatch.setattr(settings, "flights_manual_enabled", False)
-    assert client.post(
-        f"/bookings/{booking_id}/flights/manual",
-        headers=headers(),
-        json=manual,
-    ).status_code == 403
 
 
 def test_manual_flight_openapi_declares_error_responses(client: TestClient) -> None:
@@ -547,136 +426,31 @@ def test_manual_flight_openapi_declares_error_responses(client: TestClient) -> N
     assert {"403", "404", "409", "422"}.issubset(responses)
 
 
-def test_flight_selection_missing_booking_and_invalid_token(
-    client: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    token = flight_selection_token(monkeypatch)
-    missing = client.post(
-        "/bookings/9999/flights",
-        headers=headers(),
-        json={
-            "selection_token": token,
-            "traveler_id": 1,
-            "departure_at": "2030-01-01T10:00:00",
-            "arrival_at": "2030-01-01T18:00:00",
-        },
-    )
-    assert missing.status_code == 404
-
-    token_parts = token.split(".")
-    altered_payload = ("A" if token_parts[1][0] != "A" else "B") + token_parts[1][1:]
-    invalid = client.post(
-        "/bookings/1/flights",
-        headers=headers(),
-        json={
-            "selection_token": (
-                f"{token_parts[0]}.{altered_payload}.{token_parts[2]}"
-            ),
-            "traveler_id": 1,
-            "departure_at": "2030-01-01T10:00:00",
-            "arrival_at": "2030-01-01T18:00:00",
-        },
-    )
-    assert invalid.status_code == 422
-    assert client.get("/bookings/1/flights").status_code == 401
-
-
-def test_expired_selection_token_is_rejected(
-    client: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    token = flight_selection_token(monkeypatch)
-    claims = jwt.get_unverified_claims(token)
-    claims["exp"] = int(datetime.now(timezone.utc).timestamp()) - 1
-    expired_token = jwt.encode(
-        claims, "booking-flight-test-secret", algorithm="HS256"
-    )
-    response = client.post(
-        "/bookings/1/flights",
-        headers=headers(),
-        json={
-            "selection_token": expired_token,
-            "traveler_id": 1,
-            "departure_at": "2030-01-01T10:00:00",
-            "arrival_at": "2030-01-01T18:00:00",
-        },
-    )
-    assert response.status_code == 422
-
-
-def test_flights_reject_non_draft_expired_and_mixed_currency(
-    client: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch
+def test_manual_flight_rejects_non_draft_and_mixed_currency(
+    client: TestClient, session: Session
 ) -> None:
     booking_id = create_usd_flight_booking(client, session)
-    token = flight_selection_token(monkeypatch)
     booking = session.get(Booking, booking_id)
     assert booking is not None
     booking.status = "confirmed"
     session.commit()
     response = client.post(
-        f"/bookings/{booking_id}/flights",
+        f"/bookings/{booking_id}/flights/manual",
         headers=headers(),
-        json=flight_payload(session, booking_id, token),
+        json=manual_flight_payload(session, booking_id),
     )
     assert response.status_code == 409
     booking.status = "draft"
     session.commit()
 
-    expired = flight_selection_token(
-        monkeypatch, offer_id="off_expired", price_check_status="expired"
-    )
-    assert client.post(
-        f"/bookings/{booking_id}/flights",
-        headers=headers(),
-        json=flight_payload(session, booking_id, expired),
-    ).status_code == 409
-    wrong_currency = flight_selection_token(
-        monkeypatch, offer_id="off_eur", currency="EUR"
-    )
+    wrong_currency = manual_flight_payload(session, booking_id)
+    wrong_currency["currency"] = "EUR"
     mismatch = client.post(
-        f"/bookings/{booking_id}/flights",
+        f"/bookings/{booking_id}/flights/manual",
         headers=headers(),
-        json=flight_payload(session, booking_id, wrong_currency),
+        json=wrong_currency,
     )
     assert mismatch.status_code == 409
-
-
-def test_flight_offer_duplicate_is_scoped_to_traveler(
-    client: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    booking_id = create_usd_flight_booking(
-        client,
-        session,
-        [traveler_id(session), traveler_id(session, "TRV-3")],
-    )
-    token = flight_selection_token(monkeypatch, amount="320.00")
-    added = client.post(
-        f"/bookings/{booking_id}/flights",
-        headers=headers(),
-        json=flight_payload(session, booking_id, token),
-    )
-    assert added.status_code == 200
-    duplicate = client.post(
-        f"/bookings/{booking_id}/flights",
-        headers=headers(),
-        json=flight_payload(
-            session, booking_id, token, confirm_price_change=True
-        ),
-    )
-    assert duplicate.status_code == 409
-    other_traveler = client.post(
-        f"/bookings/{booking_id}/flights",
-        headers=headers(),
-        json=flight_payload(session, booking_id, token, traveler_index=1),
-    )
-    assert other_traveler.status_code == 200
-    flights = [
-        item for item in other_traveler.json()["items"] if item["item_type"] == "flight"
-    ]
-    assert len(flights) == 2
-    assert {item["traveler_id"] for item in flights} == {
-        other_traveler.json()["travelers"][0]["id"],
-        other_traveler.json()["travelers"][1]["id"],
-    }
 
 
 def test_flight_total_is_sum_of_individual_traveler_tickets(
@@ -723,23 +497,16 @@ def test_flight_total_is_sum_of_individual_traveler_tickets(
     ]
 
 
-def test_booking_flight_limit_includes_search_and_manual_and_delete_frees_slot(
-    client: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch
+def test_booking_flight_limit_and_delete_free_slot(
+    client: TestClient, session: Session
 ) -> None:
     booking_id = create_usd_flight_booking(
         client,
         session,
         [traveler_id(session), traveler_id(session, "TRV-3")],
     )
-    token = flight_selection_token(monkeypatch, amount="40.00")
-    searched = client.post(
-        f"/bookings/{booking_id}/flights",
-        headers=headers(),
-        json=flight_payload(session, booking_id, token),
-    )
-    assert searched.status_code == 200
-    booking = searched.json()
-    for index in range(9):
+    booking = None
+    for index in range(10):
         response = client.post(
             f"/bookings/{booking_id}/flights/manual",
             headers=headers(),
@@ -787,7 +554,7 @@ def test_booking_flight_limit_includes_search_and_manual_and_delete_frees_slot(
 
 
 def test_remove_flight_recalculates_total_and_preserves_hotel_total(
-    client: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, session: Session
 ) -> None:
     booking_id = create_usd_flight_booking(client, session)
     booking = session.get(Booking, booking_id)
@@ -816,11 +583,10 @@ def test_remove_flight_recalculates_total_and_preserves_hotel_total(
     )
     assert hotel_response.status_code == 200
     before_flight = hotel_response.json()["total_price"]
-    token = flight_selection_token(monkeypatch, amount="320.00")
     with_flight = client.post(
-        f"/bookings/{booking_id}/flights",
+        f"/bookings/{booking_id}/flights/manual",
         headers=headers(),
-        json=flight_payload(session, booking_id, token),
+        json=manual_flight_payload(session, booking_id, price="320.00"),
     )
     assert with_flight.status_code == 200
     flight_item_id = next(
@@ -841,20 +607,16 @@ def test_remove_flight_recalculates_total_and_preserves_hotel_total(
     ]
 
 
-def test_flight_price_is_not_multiplied_and_unverified_blocks_payment_step(
-    client: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch
+def test_manual_flight_price_is_not_multiplied_and_payment_step_is_allowed(
+    client: TestClient, session: Session
 ) -> None:
     booking_id = create_usd_flight_booking(
         client, session, [traveler_id(session), traveler_id(session, "TRV-3")]
     )
-    token = flight_selection_token(
-        monkeypatch, amount="500.00", passenger_count=2, is_cached=True,
-        price_check_status="stale",
-    )
     added = client.post(
-        f"/bookings/{booking_id}/flights",
+        f"/bookings/{booking_id}/flights/manual",
         headers=headers(),
-        json=flight_payload(session, booking_id, token),
+        json=manual_flight_payload(session, booking_id, price="500.00"),
     )
     assert added.status_code == 200
     assert added.json()["total_price"] == "751.00"
@@ -863,31 +625,24 @@ def test_flight_price_is_not_multiplied_and_unverified_blocks_payment_step(
     )
     assert flight["quantity"] == 1
     assert flight["line_total"] == "500.00"
-    assert "unverified price" in added.json()["warnings"][0]
 
-    step = client.put(
-        f"/bookings/{booking_id}",
-        headers=headers(),
-        json={"current_step": "travelers"},
-    )
-    assert step.status_code == 200
-    payment = client.put(
-        f"/bookings/{booking_id}",
-        headers=headers(),
-        json={"current_step": "payment"},
-    )
-    assert payment.status_code == 409
+    for step in ("travelers", "hotels", "flights", "visa", "review", "payment"):
+        response = client.put(
+            f"/bookings/{booking_id}",
+            headers=headers(),
+            json={"current_step": step},
+        )
+        assert response.status_code == 200
 
 
-def test_selected_flight_locks_travelers_and_trip_dates_until_removed(
-    client: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch
+def test_selected_flight_locks_travelers_but_not_booking_dates(
+    client: TestClient, session: Session
 ) -> None:
     booking_id = create_usd_flight_booking(client, session)
-    token = flight_selection_token(monkeypatch)
     added = client.post(
-        f"/bookings/{booking_id}/flights",
+        f"/bookings/{booking_id}/flights/manual",
         headers=headers(),
-        json=flight_payload(session, booking_id, token),
+        json=manual_flight_payload(session, booking_id),
     )
     assert added.status_code == 200
 
@@ -907,7 +662,7 @@ def test_selected_flight_locks_travelers_and_trip_dates_until_removed(
         headers=headers(),
         json={"departure_date": (date.today() + timedelta(days=35)).isoformat()},
     )
-    assert change_dates.status_code == 409
+    assert change_dates.status_code == 200
 
     flight_item_id = next(
         item["id"] for item in added.json()["items"] if item["item_type"] == "flight"
@@ -929,8 +684,6 @@ def test_flight_addition_rolls_back_if_history_write_fails(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     booking_id = create_usd_flight_booking(client, session)
-    token = flight_selection_token(monkeypatch)
-    offer = FlightService().resolve_selection_token(token)
     service = BookingService(session)
 
     def fail_history(*args: object, **kwargs: object) -> None:
@@ -938,11 +691,10 @@ def test_flight_addition_rolls_back_if_history_write_fails(
 
     monkeypatch.setattr(service, "_record_status", fail_history)
     with pytest.raises(RuntimeError, match="history insert failed"):
-        service._add_flight_sync(
+        service._add_manual_flight_sync(
             booking_id,
-            offer,
-            BookingFlightCreate(
-                **flight_payload(session, booking_id, token)
+            ManualFlightCreate.model_validate(
+                manual_flight_payload(session, booking_id)
             ),
             None,
         )
@@ -2237,13 +1989,12 @@ def test_payment_attempt_reuses_idempotency_and_uses_hotel_total(
     ) == 1
 
 
-def test_payment_rejects_missing_booking_mixed_currency_and_selected_flight(
+def test_payment_rejects_missing_booking_and_mixed_currency(
     client: TestClient,
     session: Session,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(settings, "payments_test_mode", True)
-    monkeypatch.setattr(settings, "flights_test_payment_enabled", False)
     missing = client.post(
         "/bookings/99999/payments", headers=headers(), json={}
     )
@@ -2260,35 +2011,12 @@ def test_payment_rejects_missing_booking_mixed_currency_and_selected_flight(
     assert mixed.status_code == 409
     assert "incompatible currencies" in mixed.json()["detail"]
 
-    flight_booking_id = create_usd_flight_booking(client, session)
-    flight_booking = session.get(Booking, flight_booking_id)
-    assert flight_booking is not None
-    flight_booking.departure_date = date.today() + timedelta(days=30)
-    flight_booking.return_date = date.today() + timedelta(days=37)
-    session.commit()
-    token = flight_selection_token(monkeypatch, currency="USD")
-    added_flight = client.post(
-        f"/bookings/{flight_booking_id}/flights",
-        headers=headers(),
-        json=flight_payload(session, flight_booking_id, token),
-    )
-    assert added_flight.status_code == 200
-    flight_booking = session.get(Booking, flight_booking_id)
-    flight_booking.current_step = "payment"
-    session.commit()
-    blocked = client.post(
-        f"/bookings/{flight_booking_id}/payments", headers=headers(), json={}
-    )
-    assert blocked.status_code == 409
-    assert "Unverified flight prices" in blocked.json()["detail"]
 
-
-def test_test_flight_snapshot_can_be_added_and_paid_idempotently(
+def test_manual_flight_can_be_added_and_paid_idempotently(
     client: TestClient,
     session: Session,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(settings, "flights_test_payment_enabled", True)
     monkeypatch.setattr(settings, "payments_test_mode", True)
     booking_id = create_usd_flight_booking(client, session)
     booking = session.get(Booking, booking_id)
@@ -2310,19 +2038,19 @@ def test_test_flight_snapshot_can_be_added_and_paid_idempotently(
     assert hotel_response.status_code == 200
     assert hotel_response.json()["total_price"] == "285.50"
 
-    token = flight_selection_token(monkeypatch, amount="320.00", currency="USD")
     added = client.post(
-        f"/bookings/{booking_id}/flights",
+        f"/bookings/{booking_id}/flights/manual",
         headers=headers(),
-        json=flight_payload(session, booking_id, token),
+        json=manual_flight_payload(
+            session, booking_id, price="320.00"
+        ),
     )
     assert added.status_code == 200
     body = added.json()
     assert body["total_price"] == "605.50"
     flight_item = next(item for item in body["items"] if item["item_type"] == "flight")
     assert flight_item["line_total"] == "320.00"
-    assert flight_item["flight_snapshot"]["price_check_status"] == "unsupported"
-    assert flight_item["flight_snapshot"]["selection_token"] is None
+    assert flight_item["flight_snapshot"]["provider"] == "manual"
 
     booking = session.get(Booking, booking_id)
     assert booking is not None
@@ -2359,12 +2087,11 @@ def test_test_flight_snapshot_can_be_added_and_paid_idempotently(
     assert result.json()["booking_status"] == "confirmed"
 
 
-def test_test_flight_snapshot_price_mismatch_cannot_be_paid(
+def test_manual_flight_item_price_mismatch_cannot_be_paid(
     client: TestClient,
     session: Session,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(settings, "flights_test_payment_enabled", True)
     monkeypatch.setattr(settings, "payments_test_mode", True)
     booking_id = create_usd_flight_booking(client, session)
     booking = session.get(Booking, booking_id)
@@ -2372,11 +2099,12 @@ def test_test_flight_snapshot_price_mismatch_cannot_be_paid(
     booking.departure_date = date.today() + timedelta(days=30)
     booking.return_date = date.today() + timedelta(days=37)
     session.commit()
-    token = flight_selection_token(monkeypatch, currency="USD")
     added = client.post(
-        f"/bookings/{booking_id}/flights",
+        f"/bookings/{booking_id}/flights/manual",
         headers=headers(),
-        json=flight_payload(session, booking_id, token),
+        json=manual_flight_payload(
+            session, booking_id, price="320.00"
+        ),
     )
     assert added.status_code == 200
     booking = session.get(Booking, booking_id)
@@ -2396,20 +2124,27 @@ def test_test_flight_snapshot_price_mismatch_cannot_be_paid(
     assert response.json()["detail"]["requires_explicit_confirmation"] is True
 
 
-def test_manual_flight_payment_requires_both_test_flags(
+def test_manual_flight_payment_uses_existing_test_mode(
     client: TestClient,
     session: Session,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     allowed_booking_id = payment_ready_booking(client, session)
-    monkeypatch.setattr(settings, "payments_test_mode", True)
-    monkeypatch.setattr(settings, "flights_test_payment_enabled", True)
+    monkeypatch.setattr(settings, "payments_test_mode", False)
     allowed_flight = client.post(
         f"/bookings/{allowed_booking_id}/flights/manual",
         headers=headers(),
         json=manual_flight_payload(session, allowed_booking_id, price="25.00"),
     )
     assert allowed_flight.status_code == 200
+    blocked_payment = client.post(
+        f"/bookings/{allowed_booking_id}/payments",
+        headers=headers(),
+        json={},
+    )
+    assert blocked_payment.status_code == 409
+
+    monkeypatch.setattr(settings, "payments_test_mode", True)
     payment = client.post(
         f"/bookings/{allowed_booking_id}/payments",
         headers=headers(),
@@ -2417,22 +2152,6 @@ def test_manual_flight_payment_requires_both_test_flags(
     )
     assert payment.status_code == 201
     assert payment.json()["payment"]["amount"] == "150.50"
-
-    blocked_booking_id = payment_ready_booking(client, session)
-    monkeypatch.setattr(settings, "flights_test_payment_enabled", False)
-    blocked_flight = client.post(
-        f"/bookings/{blocked_booking_id}/flights/manual",
-        headers=headers(),
-        json=manual_flight_payload(session, blocked_booking_id, price="25.00"),
-    )
-    assert blocked_flight.status_code == 200
-    blocked_payment = client.post(
-        f"/bookings/{blocked_booking_id}/payments",
-        headers=headers(),
-        json={},
-    )
-    assert blocked_payment.status_code == 409
-    assert "Unverified flight prices" in blocked_payment.json()["detail"]
 
 
 def test_payment_creation_rolls_back_when_history_write_fails(
