@@ -11,10 +11,6 @@ MAX_FLIGHTS_PER_BOOKING = 10
 
 class Settings(BaseSettings):
     app_name: str = "TravelCore"
-    travelpayouts_token: SecretStr | None = Field(
-        default=None,
-        alias="TRAVELPAYOUTS_TOKEN",
-    )
     visa_documents_dir: Path = Field(
         default_factory=lambda: Path.home() / ".travelcore" / "visa-documents",
         alias="TRAVELCORE_VISA_DOCUMENTS_DIR",
@@ -22,14 +18,6 @@ class Settings(BaseSettings):
     payments_test_mode: bool = Field(
         default=False,
         alias="TRAVELCORE_PAYMENTS_TEST_MODE",
-    )
-    flights_manual_enabled: bool = Field(
-        default=True,
-        alias="FLIGHTS_MANUAL_ENABLED",
-    )
-    flights_test_payment_enabled: bool = Field(
-        default=False,
-        alias="FLIGHTS_TEST_PAYMENT_ENABLED",
     )
     jwt_secret_key: SecretStr | None = Field(
         default=None,

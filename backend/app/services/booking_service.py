@@ -14,7 +14,7 @@ from app.core.exceptions import (
     NotFoundError,
     PriceChangedError,
 )
-from app.core.settings import MAX_FLIGHTS_PER_BOOKING, settings
+from app.core.settings import MAX_FLIGHTS_PER_BOOKING
 from app.models.booking_model import (
     Booking,
     BookingItem,
@@ -32,7 +32,6 @@ from app.repositories.tour_repository import TourRepository
 from app.schemas.booking_schema import (
     BookingCancel,
     BookingCreate,
-    BookingFlightCreate,
     BookingHotelCreate,
     BookingResume,
     BookingStep,
@@ -146,10 +145,6 @@ class BookingService:
         try:
             booking = self._require_editable_draft(booking_id)
             values = data.model_dump(exclude_unset=True)
-            if {"tour_id", "departure_date", "return_date"}.intersection(values) and self._has_flights(booking):
-                raise InvalidStateError(
-                    "Remove selected flight offers before changing the tour or travel dates"
-                )
             new_departure = values.get("departure_date", booking.departure_date)
             new_return = values.get("return_date", booking.return_date)
             self._validate_dates(new_departure, new_return)
@@ -168,11 +163,6 @@ class BookingService:
                 next_step = values["current_step"].value
                 self._validate_step_transition(booking.current_step, next_step)
                 if next_step == BookingStep.PAYMENT.value:
-                    if self._has_unverified_flights(booking):
-                        raise InvalidStateError(
-                            "Flight prices are unverified; payment requires a verified offer "
-                            "or FLIGHTS_TEST_PAYMENT_ENABLED=true"
-                        )
                     if not self._payment_visa_clearance_satisfied(booking):
                         raise InvalidStateError(
                             "A required visa case must be approved before payment"
@@ -385,64 +375,6 @@ class BookingService:
             self.session.rollback()
             raise
 
-    async def add_flight(
-        self,
-        booking_id: int,
-        offer: FlightOffer,
-        data: BookingFlightCreate,
-        actor_user_id: int | None,
-    ) -> Booking:
-        return await run_in_threadpool(
-            self._add_flight_sync,
-            booking_id,
-            offer,
-            data,
-            actor_user_id,
-        )
-
-    def _add_flight_sync(
-        self,
-        booking_id: int,
-        offer: FlightOffer,
-        data: BookingFlightCreate,
-        actor_user_id: int | None,
-    ) -> Booking:
-        try:
-            booking = self._require_booking(booking_id)
-            traveler = self._require_booking_traveler(
-                booking_id, data.traveler_id
-            )
-            itinerary = (
-                offer.itineraries[0] if offer.itineraries else FlightItinerary()
-            )
-            offer = offer.model_copy(
-                update={
-                    "itineraries": [
-                        itinerary.model_copy(
-                            update={
-                                "departure_date": data.departure_at.date(),
-                                "departure_at": data.departure_at,
-                                "arrival_at": data.arrival_at,
-                            }
-                        )
-                    ],
-                    "passenger_count": 1,
-                }
-            )
-            self._attach_flight(
-                booking,
-                traveler,
-                offer,
-                data.departure_at,
-                data.arrival_at,
-                actor_user_id,
-            )
-            self.session.commit()
-            return self._get_sync(booking_id)
-        except Exception:
-            self.session.rollback()
-            raise
-
     async def add_manual_flight(
         self,
         booking_id: int,
@@ -501,11 +433,6 @@ class BookingService:
                 cabin_class=data.cabin_class,
                 currency=data.currency,
                 total_price=data.price,
-                price_per_passenger=data.price,
-                passenger_count=1,
-                received_at=datetime.now(timezone.utc),
-                is_cached=False,
-                price_check_status="unsupported",
             )
             self._attach_flight(
                 booking,
@@ -557,26 +484,8 @@ class BookingService:
             raise InvalidStateError(
                 f"В бронировании может быть не более {MAX_FLIGHTS_PER_BOOKING} перелётов"
             )
-        for item in booking.items:
-            if item.item_type != "flight" or item.traveler_id != traveler.id:
-                continue
-            saved_offer = FlightOffer.model_validate_json(item.flight_snapshot or "")
-            if saved_offer.offer_id == offer.offer_id:
-                raise AlreadyExistsError(
-                    "This flight offer is already selected for the traveler"
-                )
-
-        expires_at = offer.expires_at
-        if expires_at is not None and expires_at.tzinfo is None:
-            expires_at = expires_at.replace(tzinfo=timezone.utc)
-        if offer.price_check_status == "expired" or (
-            expires_at is not None and expires_at <= datetime.now(timezone.utc)
-        ):
-            raise InvalidStateError(
-                "The selected flight offer has expired; search again"
-            )
         snapshot = json.dumps(
-            offer.model_dump(mode="json", exclude={"selection_token"}),
+            offer.model_dump(mode="json"),
             separators=(",", ":"),
             sort_keys=True,
         )
@@ -1140,30 +1049,6 @@ class BookingService:
         if amount > MAX_PRICE:
             raise InvalidStateError("The calculated booking price exceeds the limit")
         return amount
-
-    @staticmethod
-    def _has_unverified_flights(booking: Booking) -> bool:
-        for item in booking.items:
-            if item.item_type != "flight":
-                continue
-            offer = FlightOffer.model_validate_json(item.flight_snapshot or "")
-            expiry = offer.expires_at
-            if expiry is not None and expiry.tzinfo is None:
-                expiry = expiry.replace(tzinfo=timezone.utc)
-            if offer.price_check_status == "expired" or (
-                expiry is not None and expiry <= datetime.now(timezone.utc)
-            ):
-                return True
-            test_snapshot_allowed = (
-                settings.flights_test_payment_enabled
-                and offer.provider in {"manual", "travelpayouts"}
-            )
-            externally_verified = (
-                offer.price_check_status == "verified" and not offer.is_cached
-            )
-            if not test_snapshot_allowed and not externally_verified:
-                return True
-        return False
 
     @staticmethod
     def _has_flights(booking: Booking) -> bool:

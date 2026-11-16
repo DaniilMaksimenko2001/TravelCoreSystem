@@ -4,7 +4,6 @@ from app.api.client import client_router
 from app.api.auth import router as auth_router
 from app.api.countries import router as countries_router
 from app.api.hotels import router as hotels_router
-from app.api.flights import router as flights_router
 from app.api.tours import router as tours_router
 from app.api.visa_cases import router as visa_cases_router
 from app.api.payments import router as payments_router
@@ -23,7 +22,6 @@ app.include_router(countries_router)
 app.include_router(tours_router)
 app.include_router(hotels_router)
 app.include_router(bookings_router)
-app.include_router(flights_router)
 app.include_router(visa_cases_router)
 app.include_router(payments_router)
 app.include_router(reports_router)

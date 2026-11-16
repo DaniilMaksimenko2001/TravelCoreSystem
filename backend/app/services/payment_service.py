@@ -1,7 +1,7 @@
 import json
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
 from sqlalchemy.exc import IntegrityError
@@ -34,7 +34,6 @@ from app.schemas.payment_schema import (
     TestPaymentOutcome,
     TestPaymentResult,
 )
-from app.schemas.flight_schema import FlightOffer
 from app.services.booking_service import (
     MAX_PRICE,
     MONEY_QUANTUM,
@@ -804,41 +803,17 @@ class PaymentService:
         for item in booking.items:
             currencies.add(item.currency)
             if item.item_type == "flight":
-                offer = FlightOffer.model_validate_json(item.flight_snapshot or "")
-                expires_at = offer.expires_at
-                if expires_at is not None and expires_at.tzinfo is None:
-                    expires_at = expires_at.replace(tzinfo=timezone.utc)
-                if offer.price_check_status == "expired" or (
-                    expires_at is not None
-                    and expires_at <= datetime.now(timezone.utc)
-                ):
-                    raise InvalidStateError(
-                        f"Flight offer for booking item {item.id} has expired"
-                    )
-                test_snapshot_allowed = (
-                    settings.flights_test_payment_enabled
-                    and offer.provider in {"manual", "travelpayouts"}
-                )
-                externally_verified = (
-                    offer.price_check_status == "verified" and not offer.is_cached
-                )
-                if not test_snapshot_allowed and not externally_verified:
-                    raise InvalidStateError(
-                        "Unverified flight prices are not allowed for payment"
-                    )
                 traveler_ids = {traveler.id for traveler in booking.travelers}
                 if (
                     item.quantity != 1
                     or item.traveler_id not in traveler_ids
-                    or item.unit_price != offer.total_price
-                    or item.line_total != offer.total_price
-                    or item.currency != offer.currency
+                    or item.unit_price != item.line_total
                 ):
                     raise PriceChangedError(
                         booking.total_price,
-                        current_total + offer.total_price,
+                        current_total + item.line_total,
                     )
-                current_total += offer.total_price
+                current_total += item.line_total
                 continue
             if item.item_type != "hotel":
                 continue

@@ -124,29 +124,6 @@ class BookingHotelCreate(BaseModel):
         return self
 
 
-class BookingFlightCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    selection_token: str = Field(min_length=1, max_length=20000)
-    confirm_price_change: bool = False
-    traveler_id: int = Field(gt=0)
-    departure_at: datetime
-    arrival_at: datetime
-
-    @field_validator("departure_at", "arrival_at")
-    @classmethod
-    def require_naive_datetime(cls, value: datetime) -> datetime:
-        if value.tzinfo is not None and value.utcoffset() is not None:
-            raise ValueError("Flight times must not include a timezone")
-        return value
-
-    @model_validator(mode="after")
-    def validate_flight_times(self) -> "BookingFlightCreate":
-        if self.arrival_at <= self.departure_at:
-            raise ValueError("arrival_at must be later than departure_at")
-        return self
-
-
 class BookingTravelerRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -206,25 +183,10 @@ class BookingRead(BaseModel):
     resume_count: int
     travelers: list[BookingTravelerRead]
     items: list[BookingItemRead]
-    warnings: list[str] = Field(default_factory=list)
 
     @field_serializer("total_price", when_used="json")
     def serialize_total_price(self, value: Decimal) -> str:
         return format(value, ".2f")
-
-    @model_validator(mode="after")
-    def describe_unverified_flights(self) -> "BookingRead":
-        warnings = list(self.warnings)
-        for item in self.items:
-            offer = item.flight_snapshot
-            if offer is None:
-                continue
-            if offer.price_check_status != "verified" or offer.is_cached:
-                warnings.append(
-                    f"Flight item {item.id} has an unverified price; availability is not confirmed."
-                )
-        self.warnings = list(dict.fromkeys(warnings))
-        return self
 
 
 class BookingStatusHistoryRead(BaseModel):
