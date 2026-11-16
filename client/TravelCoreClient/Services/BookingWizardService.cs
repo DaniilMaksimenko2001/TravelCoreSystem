@@ -1,6 +1,7 @@
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Collections.Generic;
 using TravelCoreClient.Models;
 using static System.Net.WebRequestMethods;
 
@@ -56,6 +57,14 @@ namespace TravelCoreClient.Services
             int bookingId, BookingFlightRequestDto request) =>
             PostAsync<BookingFlightRequestDto, BookingDto>(
                 $"bookings/{bookingId}/flights", request);
+
+        public static Task<BookingDto> AddManualFlightAsync(
+            int bookingId, ManualFlightRequestDto request) =>
+            PostAsync<ManualFlightRequestDto, BookingDto>(
+                $"bookings/{bookingId}/flights/manual", request);
+
+        public static Task<BookingDto> RemoveFlightAsync(int bookingId, int itemId) =>
+            DeleteAsync<BookingDto>($"bookings/{bookingId}/flights/{itemId}");
 
         public static Task<BookingDto> SetBookingStepAsync(
             int bookingId, string step) =>

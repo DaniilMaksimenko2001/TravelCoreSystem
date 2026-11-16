@@ -521,75 +521,246 @@
                             </StackPanel>
                          <!-- Шаг 5: Перелёт -->
                             <StackPanel x:Name="FlightPanel" Visibility="Collapsed">
+                                <TextBlock Text="Путешественник" Style="{StaticResource FieldLabel}"/>
+                                <ComboBox x:Name="FlightTravelerBox" Height="42" Padding="8"
+                                          SelectionChanged="FlightTravelerBox_SelectionChanged"/>
 
+                                <TextBlock Text="Поиск кэшированных цен Travelpayouts"
+                                           Margin="0,18,0,8" FontSize="15" FontWeight="SemiBold"
+                                           Foreground="#172B4D"/>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="16"/>
+                                        <ColumnDefinition Width="12"/>
                                         <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="16"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="16"/>
+                                        <ColumnDefinition Width="12"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-
                                     <StackPanel Grid.Column="0">
                                         <TextBlock Text="Откуда (IATA)" Style="{StaticResource FieldLabel}"/>
                                         <TextBox x:Name="FlightOriginBox" Height="42" Padding="8" FontSize="13"
-                                                 MaxLength="3" CharacterCasing="Upper" VerticalContentAlignment="Center"
-                                                 ToolTip="Например, SVO или MOW"/>
+                                                 MaxLength="3" CharacterCasing="Upper"
+                                                 VerticalContentAlignment="Center"
+                                                 TextChanged="FlightInput_TextChanged"/>
                                     </StackPanel>
-
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="Куда (IATA)" Style="{StaticResource FieldLabel}"/>
                                         <TextBox x:Name="FlightDestinationBox" Height="42" Padding="8" FontSize="13"
-                                                 MaxLength="3" CharacterCasing="Upper" VerticalContentAlignment="Center"
-                                                 ToolTip="Например, LED"/>
+                                                 MaxLength="3" CharacterCasing="Upper"
+                                                 VerticalContentAlignment="Center"
+                                                 TextChanged="FlightInput_TextChanged"/>
                                     </StackPanel>
-
                                     <StackPanel Grid.Column="4">
-                                        <TextBlock Text="Вылет" Style="{StaticResource FieldLabel}"/>
+                                        <TextBlock Text="Дата поиска вылета" Style="{StaticResource FieldLabel}"/>
                                         <DatePicker x:Name="FlightDeparturePicker" Height="42" Padding="8"
-                                                    FontSize="13" SelectedDateFormat="Short"/>
-                                    </StackPanel>
-
-                                    <StackPanel Grid.Column="6">
-                                        <TextBlock Text="Возврат" Style="{StaticResource FieldLabel}"/>
-                                        <DatePicker x:Name="FlightReturnPicker" Height="42" Padding="8"
-                                                    FontSize="13" SelectedDateFormat="Short"/>
+                                                    FontSize="13" SelectedDateFormat="Short"
+                                                    SelectedDateChanged="FlightInput_SelectedDateChanged"/>
                                     </StackPanel>
                                 </Grid>
-
-                                <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
-                                    <Button x:Name="FlightSearchButton" Content="Найти рейсы"
-                                            Style="{StaticResource PrimaryButton}" Click="FlightSearch_Click"/>
-                                    <Button x:Name="FlightAddButton" Content="Добавить в бронь" Margin="10,0,0,0"
-                                            Style="{StaticResource SecondaryButton}" IsEnabled="False"
-                                            Click="FlightAdd_Click"/>
-                                </StackPanel>
-
+                                <Button x:Name="FlightSearchButton" Content="Найти в поиске"
+                                        Margin="0,12,0,0" HorizontalAlignment="Left"
+                                        Style="{StaticResource PrimaryButton}" IsEnabled="False"
+                                        Click="FlightSearch_Click"/>
                                 <TextBlock x:Name="FlightStatusText" Margin="0,12,0,0" FontSize="12"
                                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
-
-                                <DataGrid x:Name="FlightsGrid" Margin="0,12,0,0" Height="260"
+                                <DataGrid x:Name="FlightsGrid" Margin="0,10,0,0" Height="220"
                                           AutoGenerateColumns="False" IsReadOnly="True"
                                           SelectionMode="Single" SelectionUnit="FullRow"
                                           SelectionChanged="FlightsGrid_SelectionChanged">
                                     <DataGrid.Columns>
-                                        <DataGridTextColumn Header="Маршрут" Binding="{Binding Route}"/>
-                                        <DataGridTextColumn Header="Вылет" Binding="{Binding DepartureDate, StringFormat=dd.MM.yyyy}"/>
-                                        <DataGridTextColumn Header="Возврат" Binding="{Binding ReturnDate, StringFormat=dd.MM.yyyy}"/>
-                                        <DataGridTextColumn Header="Авиакомпания" Binding="{Binding Carrier}"/>
-                                        <DataGridTextColumn Header="Рейс" Binding="{Binding FlightNumber}"/>
-                                        <DataGridTextColumn Header="Пересадки" Binding="{Binding Stops}"/>
-                                        <DataGridTextColumn Header="Цена" Binding="{Binding Price, StringFormat=N2}"/>
-                                        <DataGridTextColumn Header="Валюта" Binding="{Binding Currency}"/>
+                                        <DataGridTextColumn Header="Маршрут" Binding="{Binding Route}" Width="*"/>
+                                        <DataGridTextColumn Header="Дата оффера"
+                                                            Binding="{Binding DepartureDate, StringFormat=dd.MM.yyyy}"
+                                                            Width="110"/>
+                                        <DataGridTextColumn Header="Авиакомпания" Binding="{Binding Carrier}" Width="*"/>
+                                        <DataGridTextColumn Header="Рейс" Binding="{Binding FlightNumber}" Width="100"/>
+                                        <DataGridTextColumn Header="Пересадки" Binding="{Binding Stops}" Width="90"/>
+                                        <DataGridTextColumn Header="Цена" Binding="{Binding Price, StringFormat=N2}" Width="100"/>
+                                        <DataGridTextColumn Header="Валюта" Binding="{Binding Currency}" Width="80"/>
                                     </DataGrid.Columns>
                                 </DataGrid>
+                                <TextBlock Text="Для выбранного предложения обязательно укажите расписание билета."
+                                           Margin="0,12,0,8" FontSize="12"
+                                           Foreground="{StaticResource MutedBrush}"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Дата вылета" Style="{StaticResource FieldLabel}"/>
+                                        <DatePicker x:Name="FlightTicketDeparturePicker" Height="42" Padding="8"
+                                                    SelectedDateFormat="Short"
+                                                    SelectedDateChanged="FlightInput_SelectedDateChanged"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Время вылета (чч:мм)" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="FlightTicketDepartureTimeBox" Height="42" Padding="8"
+                                                 VerticalContentAlignment="Center"
+                                                 TextChanged="FlightInput_TextChanged"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="4">
+                                        <TextBlock Text="Дата прилёта" Style="{StaticResource FieldLabel}"/>
+                                        <DatePicker x:Name="FlightTicketArrivalPicker" Height="42" Padding="8"
+                                                    SelectedDateFormat="Short"
+                                                    SelectedDateChanged="FlightInput_SelectedDateChanged"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="6">
+                                        <TextBlock Text="Время прилёта (чч:мм)" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="FlightTicketArrivalTimeBox" Height="42" Padding="8"
+                                                 VerticalContentAlignment="Center"
+                                                 TextChanged="FlightInput_TextChanged"/>
+                                    </StackPanel>
+                                </Grid>
+                                <Button x:Name="FlightAddButton" Content="Добавить выбранный перелёт"
+                                        Margin="0,12,0,0" HorizontalAlignment="Left"
+                                        Style="{StaticResource SecondaryButton}" IsEnabled="False"
+                                        Click="FlightAdd_Click"/>
 
-                                <TextBlock Text="Шаг необязателен: можно нажать «Далее» без выбора рейса. Цены кэшированные (Travelpayouts), точное время и наличие мест не подтверждены."
+                                <Border Margin="0,22,0,0" Padding="14"
+                                        Background="{StaticResource SurfaceBrush}"
+                                        BorderBrush="{StaticResource BorderBrush}"
+                                        BorderThickness="1" CornerRadius="8">
+                                    <StackPanel>
+                                        <TextBlock Text="Добавить перелёт вручную"
+                                                   FontSize="15" FontWeight="SemiBold"
+                                                   Foreground="#172B4D"/>
+                                        <ItemsControl x:Name="ManualSegmentsItemsControl" Margin="0,10,0,0">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Margin="0,0,0,10" Padding="10"
+                                                            BorderBrush="{StaticResource BorderBrush}"
+                                                            BorderThickness="1" CornerRadius="6">
+                                                        <StackPanel>
+                                                            <WrapPanel>
+                                                                <StackPanel Margin="0,0,8,6">
+                                                                    <TextBlock Text="Откуда (IATA)" Style="{StaticResource FieldLabel}"/>
+                                                                    <TextBox Width="95" MaxLength="3" CharacterCasing="Upper"
+                                                                             Text="{Binding Origin, UpdateSourceTrigger=PropertyChanged}"
+                                                                             TextChanged="ManualSegmentInput_TextChanged"/>
+                                                                </StackPanel>
+                                                                <StackPanel Margin="0,0,8,6">
+                                                                    <TextBlock Text="Куда (IATA)" Style="{StaticResource FieldLabel}"/>
+                                                                    <TextBox Width="95" MaxLength="3" CharacterCasing="Upper"
+                                                                             Text="{Binding Destination, UpdateSourceTrigger=PropertyChanged}"
+                                                                             TextChanged="ManualSegmentInput_TextChanged"/>
+                                                                </StackPanel>
+                                                                <StackPanel Margin="0,0,8,6">
+                                                                    <TextBlock Text="Авиакомпания" Style="{StaticResource FieldLabel}"/>
+                                                                    <TextBox Width="170"
+                                                                             Text="{Binding Carrier, UpdateSourceTrigger=PropertyChanged}"
+                                                                             TextChanged="ManualSegmentInput_TextChanged"/>
+                                                                </StackPanel>
+                                                                <StackPanel Margin="0,0,8,6">
+                                                                    <TextBlock Text="Номер рейса" Style="{StaticResource FieldLabel}"/>
+                                                                    <TextBox Width="110"
+                                                                             Text="{Binding FlightNumber, UpdateSourceTrigger=PropertyChanged}"
+                                                                             TextChanged="ManualSegmentInput_TextChanged"/>
+                                                                </StackPanel>
+                                                            </WrapPanel>
+                                                            <WrapPanel>
+                                                                <StackPanel Margin="0,0,8,0">
+                                                                    <TextBlock Text="Дата вылета (дд.мм.гггг)" Style="{StaticResource FieldLabel}"/>
+                                                                    <TextBox Width="145"
+                                                                             Text="{Binding DepartureDate, UpdateSourceTrigger=PropertyChanged}"
+                                                                             TextChanged="ManualSegmentInput_TextChanged"/>
+                                                                </StackPanel>
+                                                                <StackPanel Margin="0,0,8,0">
+                                                                    <TextBlock Text="Время вылета (чч:мм)" Style="{StaticResource FieldLabel}"/>
+                                                                    <TextBox Width="120"
+                                                                             Text="{Binding DepartureTime, UpdateSourceTrigger=PropertyChanged}"
+                                                                             TextChanged="ManualSegmentInput_TextChanged"/>
+                                                                </StackPanel>
+                                                                <StackPanel Margin="0,0,8,0">
+                                                                    <TextBlock Text="Дата прилёта (дд.мм.гггг)" Style="{StaticResource FieldLabel}"/>
+                                                                    <TextBox Width="145"
+                                                                             Text="{Binding ArrivalDate, UpdateSourceTrigger=PropertyChanged}"
+                                                                             TextChanged="ManualSegmentInput_TextChanged"/>
+                                                                </StackPanel>
+                                                                <StackPanel>
+                                                                    <TextBlock Text="Время прилёта (чч:мм)" Style="{StaticResource FieldLabel}"/>
+                                                                    <TextBox Width="120"
+                                                                             Text="{Binding ArrivalTime, UpdateSourceTrigger=PropertyChanged}"
+                                                                             TextChanged="ManualSegmentInput_TextChanged"/>
+                                                                </StackPanel>
+                                                            </WrapPanel>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button x:Name="AddManualSegmentButton" Content="Добавить сегмент"
+                                                    Style="{StaticResource SecondaryButton}"
+                                                    Click="AddManualSegment_Click"/>
+                                            <Button x:Name="RemoveManualSegmentButton" Content="Убрать сегмент"
+                                                    Margin="8,0,0,0"
+                                                    Style="{StaticResource SecondaryButton}"
+                                                    Click="RemoveManualSegment_Click"/>
+                                        </StackPanel>
+                                        <Grid Margin="0,12,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="12"/>
+                                                <ColumnDefinition Width="160"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="Цена за одного путешественника" Style="{StaticResource FieldLabel}"/>
+                                                <TextBox x:Name="ManualFlightPriceBox" Height="42" Padding="8"
+                                                         VerticalContentAlignment="Center"
+                                                         TextChanged="FlightInput_TextChanged"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="Валюта" Style="{StaticResource FieldLabel}"/>
+                                                <TextBox x:Name="ManualFlightCurrencyBox" Height="42" Padding="8"
+                                                         MaxLength="3" CharacterCasing="Upper"
+                                                         VerticalContentAlignment="Center"
+                                                         TextChanged="FlightInput_TextChanged"/>
+                                            </StackPanel>
+                                        </Grid>
+                                        <Button x:Name="ManualFlightAddButton" Content="Добавить вручную"
+                                                Margin="0,12,0,0" HorizontalAlignment="Left"
+                                                Style="{StaticResource PrimaryButton}" IsEnabled="False"
+                                                Click="ManualFlightAdd_Click"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,22,0,8">
+                                    <TextBlock Text="Перелёты в брони" FontSize="15" FontWeight="SemiBold"
+                                               Foreground="#172B4D"/>
+                                    <TextBlock x:Name="FlightCountText" Margin="12,1,0,0"
+                                               FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{StaticResource NavyBrush}"/>
+                                </StackPanel>
+                                <DataGrid x:Name="BookingFlightsGrid" Height="220"
+                                          AutoGenerateColumns="False" IsReadOnly="True"
+                                          SelectionMode="Single" SelectionUnit="FullRow">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Путешественник" Binding="{Binding TravelerName}" Width="*"/>
+                                        <DataGridTextColumn Header="Маршрут" Binding="{Binding Route}" Width="110"/>
+                                        <DataGridTextColumn Header="Вылет" Binding="{Binding Departure}" Width="130"/>
+                                        <DataGridTextColumn Header="Прилёт" Binding="{Binding Arrival}" Width="130"/>
+                                        <DataGridTextColumn Header="Цена" Binding="{Binding Price, StringFormat=N2}" Width="100"/>
+                                        <DataGridTextColumn Header="Валюта" Binding="{Binding Currency}" Width="80"/>
+                                        <DataGridTextColumn Header="Источник" Binding="{Binding ProviderDisplay}" Width="100"/>
+                                        <DataGridTemplateColumn Header="" Width="95">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Button Content="Удалить" Click="FlightRemove_Click"
+                                                            Style="{StaticResource SecondaryButton}"/>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock Text="Можно перейти далее без добавления перелётов."
                                            Margin="0,12,0,0" FontSize="12"
-                                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                                           Foreground="{StaticResource MutedBrush}"/>
                             </StackPanel>
 
 
@@ -614,6 +785,12 @@
                                                FontSize="13"
                                                TextWrapping="Wrap"
                                                Foreground="{StaticResource MutedBrush}"/>
+                                    <TextBlock Text="Перелёты по путешественникам"
+                                               Margin="0,16,0,6" FontWeight="SemiBold"
+                                               Foreground="#172B4D"/>
+                                    <TextBlock x:Name="PaymentFlightsText"
+                                               TextWrapping="Wrap"
+                                               FontSize="13"/>
                                     <StackPanel Margin="0,18,0,0"
                                                 Orientation="Horizontal">
                                         <Button x:Name="PaymentSuccessButton"

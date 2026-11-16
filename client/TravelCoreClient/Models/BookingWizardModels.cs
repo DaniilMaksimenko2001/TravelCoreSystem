@@ -49,7 +49,6 @@ namespace TravelCoreClient.Models
         [JsonPropertyName("origin")] public string Origin { get; set; } = "";
         [JsonPropertyName("destination")] public string Destination { get; set; } = "";
         [JsonPropertyName("departure_date")] public DateOnly DepartureDate { get; set; }
-        [JsonPropertyName("return_date")] public DateOnly? ReturnDate { get; set; }
         [JsonPropertyName("cabin_class")] public string CabinClass { get; set; } = "economy";
         [JsonPropertyName("currency")] public string Currency { get; set; } = "RUB";
         [JsonPropertyName("limit")] public int Limit { get; set; } = 20;
@@ -81,11 +80,9 @@ namespace TravelCoreClient.Models
         public FlightRowViewModel(FlightOfferDto offer) => Offer = offer;
 
         private FlightItineraryDto? Outbound => Offer.Itineraries.FirstOrDefault();
-        private FlightItineraryDto? Back => Offer.Itineraries.Skip(1).FirstOrDefault();
 
         public string Route => $"{Outbound?.Origin ?? "?"} → {Outbound?.Destination ?? "?"}";
         public DateOnly? DepartureDate => Outbound?.DepartureDate;
-        public DateOnly? ReturnDate => Back?.DepartureDate;
         public string Carrier => string.IsNullOrWhiteSpace(Offer.Carrier) ? "—" : Offer.Carrier!;
         public string FlightNumber => Offer.FlightNumbers.FirstOrDefault() ?? "—";
         public string Stops => Outbound?.Stops is int s ? (s == 0 ? "без пересадок" : $"{s}") : "—";
@@ -210,6 +207,39 @@ namespace TravelCoreClient.Models
     {
         [JsonPropertyName("selection_token")] public string SelectionToken { get; set; } = "";
         [JsonPropertyName("confirm_price_change")] public bool ConfirmPriceChange { get; set; }
+        [JsonPropertyName("traveler_id")] public int TravelerId { get; set; }
+        [JsonPropertyName("departure_at")] public DateTime DepartureAt { get; set; }
+        [JsonPropertyName("arrival_at")] public DateTime ArrivalAt { get; set; }
+    }
+
+    public sealed class ManualFlightRequestDto
+    {
+        [JsonPropertyName("traveler_id")] public int TravelerId { get; set; }
+        [JsonPropertyName("segments")] public List<ManualFlightSegmentDto> Segments { get; set; } = new();
+        [JsonPropertyName("price")] public decimal Price { get; set; }
+        [JsonPropertyName("currency")] public string Currency { get; set; } = "";
+    }
+
+    public sealed class ManualFlightSegmentDto
+    {
+        [JsonPropertyName("origin")] public string Origin { get; set; } = "";
+        [JsonPropertyName("destination")] public string Destination { get; set; } = "";
+        [JsonPropertyName("departure_at")] public DateTime DepartureAt { get; set; }
+        [JsonPropertyName("arrival_at")] public DateTime ArrivalAt { get; set; }
+        [JsonPropertyName("carrier")] public string Carrier { get; set; } = "";
+        [JsonPropertyName("flight_number")] public string? FlightNumber { get; set; }
+    }
+
+    public sealed class ManualFlightSegmentInput
+    {
+        public string Origin { get; set; } = "";
+        public string Destination { get; set; } = "";
+        public string DepartureDate { get; set; } = "";
+        public string DepartureTime { get; set; } = "";
+        public string ArrivalDate { get; set; } = "";
+        public string ArrivalTime { get; set; } = "";
+        public string Carrier { get; set; } = "";
+        public string FlightNumber { get; set; } = "";
     }
 
     public sealed class BookingStepRequestDto
@@ -220,6 +250,7 @@ namespace TravelCoreClient.Models
     public sealed class BookingDto
     {
         [JsonPropertyName("id")] public int Id { get; set; }
+        [JsonPropertyName("max_flights")] public int MaxFlights { get; set; } = 10;
         [JsonPropertyName("organizer_client_id")] public int OrganizerClientId { get; set; }
         [JsonPropertyName("tour_id")] public int TourId { get; set; }
         [JsonPropertyName("status")] public string Status { get; set; } = "";
@@ -256,6 +287,7 @@ namespace TravelCoreClient.Models
     public sealed class BookingItemDto
     {
         [JsonPropertyName("id")] public int Id { get; set; }
+        [JsonPropertyName("traveler_id")] public int? TravelerId { get; set; }
         [JsonPropertyName("booking_id")] public int BookingId { get; set; }
         [JsonPropertyName("item_type")] public string ItemType { get; set; } = "";
         [JsonPropertyName("description")] public string Description { get; set; } = "";

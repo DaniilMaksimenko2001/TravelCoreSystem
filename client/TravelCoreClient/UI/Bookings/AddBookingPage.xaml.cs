@@ -4,6 +4,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Linq;
 using TravelCoreClient.Models;
 using TravelCoreClient.Services;
@@ -73,6 +75,24 @@ namespace TravelCoreClient
         private BookingDto? _booking;
         private bool _paymentSucceeded;
         private bool _confirmationLoaded;
+        private bool _flightSearchInProgress;
+        private readonly ObservableCollection<ManualFlightSegmentInput> _manualFlightSegments = new();
+
+        private sealed record FlightTravelerChoice(int Id, int ClientId, string DisplayName);
+        private sealed record BookingFlightRow(
+            int ItemId,
+            int TravelerId,
+            string TravelerName,
+            string Route,
+            string Departure,
+            string Arrival,
+            decimal Price,
+            string Currency,
+            string Provider)
+        {
+            public string ProviderDisplay =>
+                Provider == "manual" ? "вручную" : "Travelpayouts";
+        }
 
         private async Task LoadClientsAsync()
         {
@@ -93,6 +113,8 @@ namespace TravelCoreClient
         public AddBookingPage()
         {
             InitializeComponent();
+            ManualSegmentsItemsControl.ItemsSource = _manualFlightSegments;
+            _manualFlightSegments.Add(new ManualFlightSegmentInput());
         }
 
         private static Brush Frozen(byte r, byte g, byte b)
@@ -293,6 +315,7 @@ namespace TravelCoreClient
                 return;
 
             PaymentTotalText.Text = $"{_booking.TotalPrice:N2} {_booking.Currency}";
+            PaymentFlightsText.Text = FormatFlightsByTraveler();
             PaymentStatusText.Text = _paymentSucceeded
                 ? $"Оплата выполнена. Статус бронирования: {_booking.Status}."
                 : $"Статус бронирования: {_booking.Status}.";
@@ -376,7 +399,8 @@ namespace TravelCoreClient
                 ConfirmationDetailsText.Text =
                     $"Бронь №{_booking.Id}\n" +
                     $"Итого: {_booking.TotalPrice:N2} {_booking.Currency}\n" +
-                    $"Даты: {_booking.DepartureDate:dd.MM.yyyy} — {_booking.ReturnDate:dd.MM.yyyy}";
+                    $"Даты: {_booking.DepartureDate:dd.MM.yyyy} — {_booking.ReturnDate:dd.MM.yyyy}\n\n" +
+                    FormatFlightsByTraveler();
                 _confirmationLoaded = _booking.Status == "confirmed";
                 if (!_confirmationLoaded)
                     ShowError("Успешная оплата ещё не подтверждена сервером.");
@@ -407,7 +431,8 @@ namespace TravelCoreClient
                     $"Статус: {_booking.Status}\n" +
                     $"Сумма: {_booking.TotalPrice:N2} {_booking.Currency}\n" +
                     $"Даты поездки: {_booking.DepartureDate:dd.MM.yyyy} — {_booking.ReturnDate:dd.MM.yyyy}\n" +
-                    $"Путешественники: {string.Join(", ", _booking.Travelers.Select(t => $"Клиент #{t.ClientId}"))}";
+                    $"Путешественники: {string.Join(", ", _booking.Travelers.Select(t => $"Клиент #{t.ClientId}"))}\n\n" +
+                    FormatFlightsByTraveler();
                 DocumentsItemsGrid.ItemsSource = _booking.Items;
             }
             catch (Exception ex)
@@ -419,29 +444,67 @@ namespace TravelCoreClient
 
         private void PrepareFlightStep()
         {
-            // подставляем даты брони только если пользователь ещё ничего не менял
-            FlightDeparturePicker.SelectedDate ??= BookingDepartureDatePicker.SelectedDate;
-            FlightReturnPicker.SelectedDate ??= BookingReturnDatePicker.SelectedDate;
+            if (_booking == null)
+                return;
 
-            var existing = _booking?.Items.FirstOrDefault(i => i.FlightSnapshot != null);
-            FlightStatusText.Text = existing != null
-                ? $"Рейс уже добавлен: {existing.Description}"
-                : "";
+            FlightTravelerBox.DisplayMemberPath = nameof(FlightTravelerChoice.DisplayName);
+            FlightTravelerBox.SelectedValuePath = nameof(FlightTravelerChoice.Id);
+            FlightTravelerBox.ItemsSource = _booking.Travelers
+                .Select(traveler => new FlightTravelerChoice(
+                    traveler.Id,
+                    traveler.ClientId,
+                    _clients.FirstOrDefault(client => client.Id == traveler.ClientId)?.FullName
+                        ?? $"Клиент #{traveler.ClientId}"))
+                .ToList();
+            FlightTravelerBox.SelectedIndex = -1;
+            FlightsGrid.ItemsSource = null;
+            FlightStatusText.Text = "";
+            RefreshBookingFlights();
+            UpdateFlightControls();
         }
 
-        private void FlightsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void FlightsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+            UpdateFlightControls();
+
+        private void FlightTravelerBox_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+            UpdateFlightControls();
+
+        private void FlightInput_TextChanged(object sender, TextChangedEventArgs e) =>
+            UpdateFlightControls();
+
+        private void FlightInput_SelectedDateChanged(
+            object sender, SelectionChangedEventArgs e) =>
+            UpdateFlightControls();
+
+        private void ManualSegmentInput_TextChanged(object sender, TextChangedEventArgs e) =>
+            UpdateFlightControls();
+
+        private void AddManualSegment_Click(object sender, RoutedEventArgs e)
         {
-            FlightAddButton.IsEnabled = FlightsGrid.SelectedItem is FlightRowViewModel;
+            if (_manualFlightSegments.Count < 4)
+                _manualFlightSegments.Add(new ManualFlightSegmentInput());
+            UpdateFlightControls();
+        }
+
+        private void RemoveManualSegment_Click(object sender, RoutedEventArgs e)
+        {
+            if (_manualFlightSegments.Count > 1)
+                _manualFlightSegments.RemoveAt(_manualFlightSegments.Count - 1);
+            UpdateFlightControls();
         }
 
         private async void FlightSearch_Click(object sender, RoutedEventArgs e)
         {
             HideError();
+            if (_booking == null || FlightTravelerBox.SelectedValue is not int)
+            {
+                ShowError("Выберите путешественника.");
+                return;
+            }
 
             var origin = FlightOriginBox.Text.Trim().ToUpperInvariant();
             var destination = FlightDestinationBox.Text.Trim().ToUpperInvariant();
-
-            if (origin.Length != 3 || destination.Length != 3)
+            if (!IsIataCode(origin) || !IsIataCode(destination))
             {
                 ShowError("Укажите трёхбуквенные коды аэропортов (например, SVO и LED).");
                 return;
@@ -451,55 +514,42 @@ namespace TravelCoreClient
                 ShowError("Аэропорты вылета и прилёта должны отличаться.");
                 return;
             }
-            if (FlightDeparturePicker.SelectedDate is not DateTime dep)
+            if (FlightDeparturePicker.SelectedDate is not DateTime departure)
             {
-                ShowError("Выберите дату вылета.");
+                ShowError("Выберите дату для поиска.");
                 return;
             }
-            if (dep.Date < DateTime.Today)
+            if (departure.Date < DateTime.Today)
             {
                 ShowError("Дата вылета не может быть в прошлом.");
                 return;
             }
 
-            DateOnly? ret = null;
-            if (FlightReturnPicker.SelectedDate is DateTime r)
-            {
-                if (r.Date < dep.Date)
-                {
-                    ShowError("Дата возврата не может быть раньше вылета.");
-                    return;
-                }
-                ret = DateOnly.FromDateTime(r);
-            }
-
-            FlightSearchButton.IsEnabled = false;
+            _flightSearchInProgress = true;
             FlightStatusText.Text = "Поиск...";
             FlightsGrid.ItemsSource = null;
+            UpdateFlightControls();
 
             try
             {
-                var response = await BookingWizardService.SearchFlightsAsync(new FlightSearchRequestDto
-                {
-                    Origin = origin,
-                    Destination = destination,
-                    DepartureDate = DateOnly.FromDateTime(dep),
-                    ReturnDate = ret,
-                    Limit = 20,
-                    PassengerCount = Math.Max(1, _booking?.Travelers.Count ?? 1)
-                });
+                var response = await BookingWizardService.SearchFlightsAsync(
+                    new FlightSearchRequestDto
+                    {
+                        Origin = origin,
+                        Destination = destination,
+                        DepartureDate = DateOnly.FromDateTime(departure),
+                        Limit = 20,
+                        PassengerCount = 1
+                    });
 
                 if (response.Offers.Count == 0)
                 {
-                    var st = response.Providers.FirstOrDefault();
-                    FlightStatusText.Text = st is { Status: not "success" }
-                        ? st.Message ?? st.Status
-                        : "На эти даты рейсов в кэше нет. Попробуйте другие даты или другой маршрут.";
+                    FlightStatusText.Text = "Ничего не найдено. Добавьте перелёт вручную";
                     return;
                 }
 
                 FlightsGrid.ItemsSource = response.Offers
-                    .Select(o => new FlightRowViewModel(o))
+                    .Select(offer => new FlightRowViewModel(offer))
                     .ToList();
                 FlightStatusText.Text = $"Найдено рейсов: {response.Offers.Count}";
             }
@@ -510,46 +560,49 @@ namespace TravelCoreClient
             }
             finally
             {
-                FlightSearchButton.IsEnabled = true;
+                _flightSearchInProgress = false;
+                UpdateFlightControls();
             }
         }
 
         private async void FlightAdd_Click(object sender, RoutedEventArgs e)
         {
             HideError();
-
-            if (_booking == null)
+            if (_booking == null || FlightTravelerBox.SelectedValue is not int travelerId)
             {
-                ShowError("Сначала создайте бронирование (шаг 2).");
+                ShowError("Выберите путешественника.");
                 return;
             }
             if (FlightsGrid.SelectedItem is not FlightRowViewModel row ||
-                string.IsNullOrEmpty(row.Offer.SelectionToken))
+                string.IsNullOrWhiteSpace(row.Offer.SelectionToken))
             {
                 ShowError("Выберите рейс. Если токен истёк, повторите поиск.");
                 return;
             }
-            if (row.Offer.PassengerCount != _booking.Travelers.Count)
+            if (!TryReadSelectedFlightTimes(out var departure, out var arrival))
             {
-                ShowError("Число путешественников изменилось после поиска. Повторите поиск рейсов.");
+                ShowError("Укажите дату и время вылета и прилёта; прилёт должен быть позже вылета.");
                 return;
             }
 
-            FlightAddButton.IsEnabled = false;
             try
             {
                 _booking = await BookingWizardService.AddFlightAsync(
                     _booking.Id,
                     new BookingFlightRequestDto
                     {
-                        SelectionToken = row.Offer.SelectionToken!,
-                        ConfirmPriceChange = false
+                        SelectionToken = row.Offer.SelectionToken,
+                        ConfirmPriceChange = false,
+                        TravelerId = travelerId,
+                        DepartureAt = departure,
+                        ArrivalAt = arrival
                     });
-
                 FlightStatusText.Text =
-                    $"Рейс добавлен: {row.Route}, {row.Price:N2} {row.Currency} " +
-                    $"({row.Offer.PassengerCount} пасс.). " +
+                    $"Перелёт добавлен для выбранного путешественника. " +
                     $"Итого по брони: {_booking.TotalPrice:N2} {_booking.Currency}.";
+                FlightsGrid.SelectedItem = null;
+                ClearSelectedFlightTimes();
+                RefreshBookingFlights();
             }
             catch (Exception ex)
             {
@@ -557,8 +610,312 @@ namespace TravelCoreClient
             }
             finally
             {
-                FlightAddButton.IsEnabled = FlightsGrid.SelectedItem is FlightRowViewModel;
+                UpdateFlightControls();
             }
+        }
+
+        private async void ManualFlightAdd_Click(object sender, RoutedEventArgs e)
+        {
+            HideError();
+            if (!TryBuildManualFlightRequest(out var request, out var error))
+            {
+                ShowError(error);
+                return;
+            }
+
+            try
+            {
+                _booking = await BookingWizardService.AddManualFlightAsync(
+                    _booking!.Id, request);
+                FlightStatusText.Text =
+                    $"Перелёт добавлен вручную. Итого по брони: " +
+                    $"{_booking.TotalPrice:N2} {_booking.Currency}.";
+                ClearManualFlightForm();
+                RefreshBookingFlights();
+            }
+            catch (Exception ex)
+            {
+                ShowError($"Не удалось добавить рейс: {ex.Message}");
+            }
+            finally
+            {
+                UpdateFlightControls();
+            }
+        }
+
+        private async void FlightRemove_Click(object sender, RoutedEventArgs e)
+        {
+            if (_booking == null || (sender as Button)?.DataContext is not BookingFlightRow row)
+                return;
+
+            try
+            {
+                _booking = await BookingWizardService.RemoveFlightAsync(
+                    _booking.Id, row.ItemId);
+                RefreshBookingFlights();
+            }
+            catch (Exception ex)
+            {
+                ShowError($"Не удалось удалить перелёт: {ex.Message}");
+            }
+        }
+
+        private void RefreshBookingFlights()
+        {
+            if (_booking == null)
+                return;
+
+            var travelers = _booking.Travelers.ToDictionary(
+                traveler => traveler.Id,
+                traveler => _clients.FirstOrDefault(client => client.Id == traveler.ClientId)?.FullName
+                    ?? $"Клиент #{traveler.ClientId}");
+            var flights = _booking.Items
+                .Where(item => item.ItemType == "flight" && item.FlightSnapshot != null)
+                .Select(item =>
+                {
+                    var itinerary = item.FlightSnapshot!.Itineraries.FirstOrDefault();
+                    var travelerId = item.TravelerId ?? 0;
+                    var travelerName = travelers.TryGetValue(travelerId, out var name)
+                        ? name
+                        : "Путешественник не указан";
+                    return new BookingFlightRow(
+                        item.Id,
+                        travelerId,
+                        travelerName,
+                        $"{itinerary?.Origin ?? "?"} → {itinerary?.Destination ?? "?"}",
+                        FormatFlightTime(itinerary?.DepartureAt),
+                        FormatFlightTime(itinerary?.ArrivalAt),
+                        item.LineTotal,
+                        item.Currency,
+                        item.FlightSnapshot.Provider);
+                })
+                .OrderBy(flight => flight.TravelerName)
+                .ThenBy(flight => flight.Departure)
+                .ToList();
+            BookingFlightsGrid.ItemsSource = flights;
+            var maxFlights = _booking.MaxFlights > 0 ? _booking.MaxFlights : 10;
+            FlightCountText.Text = $"{flights.Count} из {maxFlights}";
+            UpdateFlightControls();
+        }
+
+        private string FormatFlightsByTraveler()
+        {
+            if (_booking == null)
+                return "Перелёты не добавлены.";
+
+            var flightItems = _booking.Items
+                .Where(item => item.ItemType == "flight" && item.FlightSnapshot != null)
+                .ToList();
+            if (flightItems.Count == 0)
+                return "Перелёты не добавлены.";
+
+            var lines = new List<string>();
+            foreach (var traveler in _booking.Travelers)
+            {
+                var travelerFlights = flightItems
+                    .Where(item => item.TravelerId == traveler.Id)
+                    .ToList();
+                if (travelerFlights.Count == 0)
+                    continue;
+
+                var travelerName = _clients.FirstOrDefault(client => client.Id == traveler.ClientId)?.FullName
+                    ?? $"Клиент #{traveler.ClientId}";
+                lines.Add($"{travelerName}:");
+                lines.AddRange(travelerFlights.Select(FormatFlightSummary));
+            }
+
+            var unassignedFlights = flightItems
+                .Where(item => item.TravelerId == null ||
+                    _booking.Travelers.All(traveler => traveler.Id != item.TravelerId))
+                .ToList();
+            if (unassignedFlights.Count > 0)
+            {
+                lines.Add("Путешественник не указан:");
+                lines.AddRange(unassignedFlights.Select(FormatFlightSummary));
+            }
+            return string.Join(Environment.NewLine, lines);
+        }
+
+        private static string FormatFlightSummary(BookingItemDto item)
+        {
+            var itinerary = item.FlightSnapshot?.Itineraries.FirstOrDefault();
+            var route = $"{itinerary?.Origin ?? "?"} → {itinerary?.Destination ?? "?"}";
+            var provider = item.FlightSnapshot?.Provider == "manual"
+                ? "вручную"
+                : "Travelpayouts";
+            return $"• {route}, {FormatFlightTime(itinerary?.DepartureAt)} – " +
+                $"{FormatFlightTime(itinerary?.ArrivalAt)}, {item.LineTotal:N2} " +
+                $"{item.Currency} ({provider})";
+        }
+
+        private static string FormatFlightTime(DateTimeOffset? time) =>
+            time?.ToString("dd.MM.yyyy HH:mm") ?? "—";
+
+        private static bool IsIataCode(string value) =>
+            value.Length == 3 && value.All(character => character is >= 'A' and <= 'Z');
+
+        private bool TryReadSelectedFlightTimes(out DateTime departure, out DateTime arrival)
+        {
+            departure = default;
+            arrival = default;
+            if (FlightTicketDeparturePicker.SelectedDate is not DateTime departureDate ||
+                FlightTicketArrivalPicker.SelectedDate is not DateTime arrivalDate ||
+                !TimeOnly.TryParseExact(
+                    FlightTicketDepartureTimeBox.Text.Trim(),
+                    "HH:mm",
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out var departureTime) ||
+                !TimeOnly.TryParseExact(
+                    FlightTicketArrivalTimeBox.Text.Trim(),
+                    "HH:mm",
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out var arrivalTime))
+                return false;
+
+            departure = DateOnly.FromDateTime(departureDate)
+                .ToDateTime(departureTime, DateTimeKind.Unspecified);
+            arrival = DateOnly.FromDateTime(arrivalDate)
+                .ToDateTime(arrivalTime, DateTimeKind.Unspecified);
+            return arrival > departure;
+        }
+
+        private bool TryBuildManualFlightRequest(
+            out ManualFlightRequestDto request,
+            out string error)
+        {
+            request = new ManualFlightRequestDto();
+            error = "Заполните данные ручного перелёта.";
+            if (_booking == null || FlightTravelerBox.SelectedValue is not int travelerId)
+            {
+                error = "Выберите путешественника.";
+                return false;
+            }
+            if (!decimal.TryParse(
+                    ManualFlightPriceBox.Text.Trim(),
+                    NumberStyles.Number,
+                    CultureInfo.InvariantCulture,
+                    out var price) || price <= 0)
+            {
+                error = "Укажите цену больше нуля.";
+                return false;
+            }
+            var currency = ManualFlightCurrencyBox.Text.Trim().ToUpperInvariant();
+            if (currency.Length != 3 || !currency.All(character => character is >= 'A' and <= 'Z'))
+            {
+                error = "Укажите трёхбуквенный код валюты.";
+                return false;
+            }
+
+            request.TravelerId = travelerId;
+            request.Price = price;
+            request.Currency = currency;
+            foreach (var segment in _manualFlightSegments)
+            {
+                var origin = segment.Origin.Trim().ToUpperInvariant();
+                var destination = segment.Destination.Trim().ToUpperInvariant();
+                if (!IsIataCode(origin) || !IsIataCode(destination))
+                {
+                    error = "Укажите трёхбуквенные IATA-коды для каждого сегмента.";
+                    return false;
+                }
+                if (string.IsNullOrWhiteSpace(segment.Carrier))
+                {
+                    error = "Укажите авиакомпанию для каждого сегмента.";
+                    return false;
+                }
+                if (!DateOnly.TryParseExact(
+                        segment.DepartureDate.Trim(),
+                        "dd.MM.yyyy",
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.None,
+                        out var departureDate) ||
+                    !TimeOnly.TryParseExact(
+                        segment.DepartureTime.Trim(),
+                        "HH:mm",
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.None,
+                        out var departureTime) ||
+                    !DateOnly.TryParseExact(
+                        segment.ArrivalDate.Trim(),
+                        "dd.MM.yyyy",
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.None,
+                        out var arrivalDate) ||
+                    !TimeOnly.TryParseExact(
+                        segment.ArrivalTime.Trim(),
+                        "HH:mm",
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.None,
+                        out var arrivalTime))
+                {
+                    error = "Укажите дату в формате дд.мм.гггг и время в формате чч:мм.";
+                    return false;
+                }
+
+                var departure = departureDate.ToDateTime(
+                    departureTime, DateTimeKind.Unspecified);
+                var arrival = arrivalDate.ToDateTime(
+                    arrivalTime, DateTimeKind.Unspecified);
+                if (arrival <= departure)
+                {
+                    error = "Прилёт должен быть позже вылета.";
+                    return false;
+                }
+                request.Segments.Add(new ManualFlightSegmentDto
+                {
+                    Origin = origin,
+                    Destination = destination,
+                    DepartureAt = departure,
+                    ArrivalAt = arrival,
+                    Carrier = segment.Carrier.Trim(),
+                    FlightNumber = string.IsNullOrWhiteSpace(segment.FlightNumber)
+                        ? null
+                        : segment.FlightNumber.Trim()
+                });
+            }
+            return request.Segments.Count is >= 1 and <= 4;
+        }
+
+        private void UpdateFlightControls()
+        {
+            var flightCount = _booking?.Items.Count(item => item.ItemType == "flight") ?? 0;
+            var maxFlights = _booking?.MaxFlights > 0 ? _booking.MaxFlights : 10;
+            var underLimit = flightCount < maxFlights;
+            var travelerSelected = FlightTravelerBox.SelectedValue is int;
+            FlightSearchButton.IsEnabled =
+                !_flightSearchInProgress &&
+                _booking != null &&
+                underLimit &&
+                travelerSelected &&
+                IsIataCode(FlightOriginBox.Text.Trim().ToUpperInvariant()) &&
+                IsIataCode(FlightDestinationBox.Text.Trim().ToUpperInvariant()) &&
+                FlightDeparturePicker.SelectedDate != null;
+            FlightAddButton.IsEnabled =
+                underLimit &&
+                travelerSelected &&
+                FlightsGrid.SelectedItem is FlightRowViewModel &&
+                TryReadSelectedFlightTimes(out _, out _);
+            ManualFlightAddButton.IsEnabled =
+                underLimit && TryBuildManualFlightRequest(out _, out _);
+            AddManualSegmentButton.IsEnabled = _manualFlightSegments.Count < 4;
+            RemoveManualSegmentButton.IsEnabled = _manualFlightSegments.Count > 1;
+        }
+
+        private void ClearSelectedFlightTimes()
+        {
+            FlightTicketDeparturePicker.SelectedDate = null;
+            FlightTicketDepartureTimeBox.Clear();
+            FlightTicketArrivalPicker.SelectedDate = null;
+            FlightTicketArrivalTimeBox.Clear();
+        }
+
+        private void ClearManualFlightForm()
+        {
+            ManualFlightPriceBox.Clear();
+            _manualFlightSegments.Clear();
+            _manualFlightSegments.Add(new ManualFlightSegmentInput());
         }
 
         private void UpdateStepper()
