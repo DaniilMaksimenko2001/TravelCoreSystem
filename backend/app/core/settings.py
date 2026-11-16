@@ -8,10 +8,6 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 
 class Settings(BaseSettings):
     app_name: str = "TravelCore"
-    duffel_access_token: SecretStr | None = Field(
-        default=None,
-        alias="DUFFEL_ACCESS_TOKEN",
-    )
     travelpayouts_token: SecretStr | None = Field(
         default=None,
         alias="TRAVELPAYOUTS_TOKEN",

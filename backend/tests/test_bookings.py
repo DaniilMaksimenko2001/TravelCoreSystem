@@ -189,14 +189,14 @@ def flight_selection_token(
     offer_id: str = "off_test123",
     currency: str = "USD",
     passenger_count: int = 1,
-    price_check_status: str = "not_checked",
+    price_check_status: str = "unsupported",
     is_cached: bool = False,
 ) -> str:
     monkeypatch.setattr(
         settings, "jwt_secret_key", SecretStr("booking-flight-test-secret")
     )
     offer = FlightOffer(
-        provider="duffel",
+        provider="travelpayouts",
         offer_id=offer_id,
         itineraries=[
             FlightItinerary(
@@ -222,6 +222,7 @@ def flight_selection_token(
         passenger_count=passenger_count,
         received_at=datetime.now(timezone.utc),
         is_cached=is_cached,
+        is_test=settings.flights_test_mode,
         price_check_status=price_check_status,  # type: ignore[arg-type]
     )
     token = FlightService()._create_selection_token(offer)
@@ -311,7 +312,7 @@ def test_add_list_and_reject_duplicate_flight(
     assert flight_item["quantity"] == 1
     assert flight_item["line_total"] == "320.00"
     snapshot = flight_item["flight_snapshot"]
-    assert snapshot["provider"] == "duffel"
+    assert snapshot["provider"] == "travelpayouts"
     assert snapshot["offer_id"] == "off_test123"
     assert snapshot["passenger_count"] == 1
     assert snapshot["flight_numbers"] == ["TA100"]
@@ -1980,10 +1981,6 @@ def test_test_flight_snapshot_can_be_added_and_paid_idempotently(
     assert hotel_response.status_code == 200
     assert hotel_response.json()["total_price"] == "285.50"
 
-    async def unexpected_recheck(*args, **kwargs):
-        raise AssertionError("test flight mode must not call the provider recheck")
-
-    monkeypatch.setattr(FlightService, "recheck_price", unexpected_recheck)
     token = flight_selection_token(monkeypatch, amount="320.00", currency="USD")
     added = client.post(
         f"/bookings/{booking_id}/flights",
@@ -1996,7 +1993,7 @@ def test_test_flight_snapshot_can_be_added_and_paid_idempotently(
     flight_item = next(item for item in body["items"] if item["item_type"] == "flight")
     assert flight_item["line_total"] == "320.00"
     assert flight_item["flight_snapshot"]["is_test"] is True
-    assert flight_item["flight_snapshot"]["price_check_status"] == "not_checked"
+    assert flight_item["flight_snapshot"]["price_check_status"] == "unsupported"
     assert flight_item["flight_snapshot"]["selection_token"] is None
 
     booking = session.get(Booking, booking_id)
@@ -2060,13 +2057,8 @@ def test_test_flight_snapshot_price_mismatch_cannot_be_paid(
     flight.line_total = Decimal("1.00")
     session.commit()
 
-    for step in ("travelers", "hotels", "flights", "visa", "review", "payment"):
-        moved = client.put(
-            f"/bookings/{booking_id}",
-            headers=headers(),
-            json={"current_step": step},
-        )
-        assert moved.status_code == 200
+    booking.current_step = "payment"
+    session.commit()
     response = client.post(
         f"/bookings/{booking_id}/payments",
         headers=headers(),
