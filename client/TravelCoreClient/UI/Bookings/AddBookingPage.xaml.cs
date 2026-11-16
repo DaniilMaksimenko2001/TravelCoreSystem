@@ -3,10 +3,12 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.IO;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
+using Microsoft.Win32;
 using TravelCoreClient.Models;
 using TravelCoreClient.Services;
 
@@ -87,6 +89,11 @@ namespace TravelCoreClient
             string Arrival,
             decimal Price,
             string Currency);
+        private sealed record DocumentTravelerDownload(
+            int TravelerId,
+            string FullName,
+            bool HasFlights,
+            string ButtonText);
 
         private async Task LoadClientsAsync()
         {
@@ -465,10 +472,99 @@ namespace TravelCoreClient
                     $"Путешественники: {FormatTravelersByName()}\n\n" +
                     FormatFlightsByTraveler();
                 DocumentsItemsGrid.ItemsSource = _booking.Items;
+                var confirmed = _booking.Status == "confirmed";
+                DocumentsDownloadsPanel.IsEnabled = confirmed;
+                DocumentsUnavailableText.Visibility = confirmed
+                    ? Visibility.Collapsed
+                    : Visibility.Visible;
+
+                var hotels = _booking.Items
+                    .Where(item => item.ItemType == "hotel")
+                    .ToList();
+                DocumentsHotelsSection.Visibility = hotels.Count > 0
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+                DocumentsHotelsItemsControl.ItemsSource = hotels;
+
+                var travelersWithFlights = _booking.Items
+                    .Where(item => item.ItemType == "flight" && item.TravelerId.HasValue)
+                    .Select(item => item.TravelerId!.Value)
+                    .ToHashSet();
+                DocumentsTicketsItemsControl.ItemsSource = _booking.Travelers
+                    .Select(traveler =>
+                    {
+                        var hasFlights = travelersWithFlights.Contains(traveler.Id);
+                        return new DocumentTravelerDownload(
+                            traveler.Id,
+                            GetClientFullName(traveler.ClientId),
+                            hasFlights,
+                            hasFlights ? "Скачать билеты" : "нет перелётов");
+                    })
+                    .ToList();
             }
             catch (Exception ex)
             {
                 ShowError($"Не удалось загрузить данные бронирования: {ex.Message}");
+            }
+        }
+
+        private async void DownloadHotelVoucher_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button button ||
+                button.Tag is not int itemId ||
+                _booking is not { Status: "confirmed" } booking)
+                return;
+
+            await SaveDocumentAsync(
+                button,
+                () => BookingWizardService.GetHotelVoucherAsync(booking.Id, itemId),
+                $"voucher_booking{booking.Id}_hotel{itemId}.pdf");
+        }
+
+        private async void DownloadTravelerTickets_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button button ||
+                button.Tag is not int travelerId ||
+                button.DataContext is not DocumentTravelerDownload { HasFlights: true } traveler ||
+                _booking is not { Status: "confirmed" } booking)
+                return;
+
+            await SaveDocumentAsync(
+                button,
+                () => BookingWizardService.GetTravelerTicketsAsync(booking.Id, travelerId),
+                $"tickets_booking{booking.Id}_traveler{traveler.TravelerId}.pdf");
+        }
+
+        private async Task SaveDocumentAsync(
+            Button button,
+            Func<Task<byte[]>> download,
+            string fileName)
+        {
+            var wasEnabled = button.IsEnabled;
+            button.IsEnabled = false;
+            try
+            {
+                var content = await download();
+                var dialog = new SaveFileDialog
+                {
+                    FileName = fileName,
+                    Filter = "PDF files (*.pdf)|*.pdf",
+                    DefaultExt = ".pdf",
+                    AddExtension = true
+                };
+                if (dialog.ShowDialog() == true)
+                {
+                    await File.WriteAllBytesAsync(dialog.FileName, content);
+                    MessageBox.Show($"Сохранено: {dialog.FileName}");
+                }
+            }
+            catch (Exception ex)
+            {
+                ShowError($"Не удалось скачать документ: {ApiErrors.Describe(ex)}");
+            }
+            finally
+            {
+                button.IsEnabled = wasEnabled && _booking?.Status == "confirmed";
             }
         }
         // ───────────── Шаг 5: перелёт ─────────────

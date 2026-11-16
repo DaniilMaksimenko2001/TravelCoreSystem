@@ -44,6 +44,12 @@ namespace TravelCoreClient.Services
             GetAsync<BookingDto>($"bookings/{bookingId}");
         public static Task<List<BookingDto>> GetAllBookings() => GetAsync<List<BookingDto>>("bookings");
 
+        public static Task<byte[]> GetHotelVoucherAsync(int bookingId, int itemId) =>
+            GetBytesAsync($"bookings/{bookingId}/documents/hotel-vouchers/{itemId}");
+
+        public static Task<byte[]> GetTravelerTicketsAsync(int bookingId, int travelerId) =>
+            GetBytesAsync($"bookings/{bookingId}/documents/tickets/{travelerId}");
+
         public static Task<BookingDto> AddHotelAsync(
             int bookingId, BookingHotelRequestDto request) =>
             PostAsync<BookingHotelRequestDto, BookingDto>(
@@ -95,6 +101,13 @@ namespace TravelCoreClient.Services
             using var response = await ApiClient.Http.GetAsync(url);
             await ApiErrors.ThrowIfErrorAsync(response);
             return await ReadResponseAsync<T>(response);
+        }
+
+        private static async Task<byte[]> GetBytesAsync(string url)
+        {
+            using var response = await ApiClient.Http.GetAsync(url);
+            await ApiErrors.ThrowIfErrorAsync(response);
+            return await response.Content.ReadAsByteArrayAsync();
         }
 
         private static async Task<TResponse> PostAsync<TRequest, TResponse>(

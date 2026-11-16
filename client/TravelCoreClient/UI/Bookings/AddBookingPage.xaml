@@ -791,11 +791,71 @@
                                             <DataGridTextColumn Header="Валюта" Binding="{Binding Currency}" Width="90"/>
                                         </DataGrid.Columns>
                                     </DataGrid>
-                                    <TextBlock Text="Файлы документов для бронирования backend не возвращает."
+                                    <TextBlock x:Name="DocumentsUnavailableText"
+                                               Text="Документы доступны после оплаты и подтверждения."
                                                Margin="0,12,0,0"
                                                FontSize="12"
                                                Foreground="{StaticResource MutedBrush}"
-                                               TextWrapping="Wrap"/>
+                                               TextWrapping="Wrap"
+                                               Visibility="Collapsed"/>
+                                    <StackPanel x:Name="DocumentsDownloadsPanel"
+                                                Margin="0,16,0,0">
+                                        <StackPanel x:Name="DocumentsHotelsSection"
+                                                    Visibility="Collapsed">
+                                            <TextBlock Text="Ваучеры отелей"
+                                                       Margin="0,0,0,6"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="#172B4D"/>
+                                            <ItemsControl x:Name="DocumentsHotelsItemsControl">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid Margin="0,4">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="{Binding Description}"
+                                                                       VerticalAlignment="Center"
+                                                                       TextWrapping="Wrap"/>
+                                                            <Button Grid.Column="1"
+                                                                    Content="Скачать ваучер"
+                                                                    Tag="{Binding Id}"
+                                                                    Margin="10,0,0,0"
+                                                                    Style="{StaticResource SecondaryButton}"
+                                                                    Click="DownloadHotelVoucher_Click"/>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                        <StackPanel Margin="0,16,0,0">
+                                            <TextBlock Text="Билеты путешественников"
+                                                       Margin="0,0,0,6"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="#172B4D"/>
+                                            <ItemsControl x:Name="DocumentsTicketsItemsControl">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid Margin="0,4">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="{Binding FullName}"
+                                                                       VerticalAlignment="Center"/>
+                                                            <Button Grid.Column="1"
+                                                                    Content="{Binding ButtonText}"
+                                                                    IsEnabled="{Binding HasFlights}"
+                                                                    Tag="{Binding TravelerId}"
+                                                                    Margin="10,0,0,0"
+                                                                    Style="{StaticResource SecondaryButton}"
+                                                                    Click="DownloadTravelerTickets_Click"/>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </StackPanel>
                                 </StackPanel>
                             </StackPanel>
 
