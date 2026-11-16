@@ -308,7 +308,35 @@ namespace TravelCoreClient
             if (_booking == null)
                 return;
 
-            PaymentTotalText.Text = $"{_booking.TotalPrice:N2} {_booking.Currency}";
+            var hotels = _booking.Items
+                .Where(item => item.ItemType == "hotel")
+                .ToList();
+            PaymentHotelsPanel.Visibility = hotels.Count > 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            PaymentHotelsText.Text = string.Join(
+                Environment.NewLine,
+                hotels.Select(item =>
+                {
+                    var checkIn = item.CheckIn?.ToString("dd.MM.yyyy") ?? "—";
+                    var checkOut = item.CheckOut?.ToString("dd.MM.yyyy") ?? "—";
+                    var nights = item.CheckIn is DateOnly start && item.CheckOut is DateOnly end
+                        ? (end.ToDateTime(TimeOnly.MinValue) - start.ToDateTime(TimeOnly.MinValue)).Days
+                        : 0;
+                    var money = FormatMoney(item.LineTotal, item.Currency);
+                    return $"{item.Description}: {checkIn} — {checkOut}, {nights} ноч., " +
+                        $"{item.Rooms?.ToString() ?? "—"} ном., {money}";
+                }));
+
+            var tourTotal = SumBookingItems("tour");
+            var hotelTotal = SumBookingItems("hotel");
+            var flightTotal = SumBookingItems("flight");
+            PaymentBreakdownText.Text =
+                $"Тур: {FormatMoney(tourTotal, _booking.Currency)}{Environment.NewLine}" +
+                $"Отели: {FormatMoney(hotelTotal, _booking.Currency)}{Environment.NewLine}" +
+                $"Перелёты: {FormatMoney(flightTotal, _booking.Currency)}{Environment.NewLine}" +
+                $"Итого: {FormatMoney(_booking.TotalPrice, _booking.Currency)}";
+            PaymentTotalText.Text = FormatMoney(_booking.TotalPrice, _booking.Currency);
             PaymentFlightsText.Text = FormatFlightsByTraveler();
             PaymentStatusText.Text = _paymentSucceeded
                 ? $"Оплата выполнена. Статус бронирования: {_booking.Status}."
@@ -355,7 +383,7 @@ namespace TravelCoreClient
                 PaymentStatusText.Text =
                     $"Результат оплаты: {result.Payment.Status}. Статус бронирования: {result.BookingStatus}.";
                 _booking = await BookingWizardService.GetBookingAsync(_booking.Id);
-                PaymentTotalText.Text = $"{_booking.TotalPrice:N2} {_booking.Currency}";
+                PreparePaymentStep();
                 UpdateNextButton();
             }
             catch (Exception ex)
@@ -370,6 +398,14 @@ namespace TravelCoreClient
                 UpdateNextButton();
             }
         }
+
+        private decimal SumBookingItems(string itemType) =>
+            _booking?.Items
+                .Where(item => item.ItemType == itemType)
+                .Sum(item => item.LineTotal) ?? 0m;
+
+        private static string FormatMoney(decimal amount, string currency) =>
+            $"{amount.ToString("N2", CultureInfo.GetCultureInfo("ru-RU"))} {currency}";
 
         private async Task LoadConfirmationAsync()
         {

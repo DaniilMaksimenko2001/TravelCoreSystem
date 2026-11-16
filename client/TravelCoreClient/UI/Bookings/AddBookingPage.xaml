@@ -685,6 +685,21 @@
                                                    FontWeight="Bold"
                                                    Foreground="{StaticResource NavyBrush}"/>
                                     </Border>
+                                    <StackPanel x:Name="PaymentHotelsPanel" Margin="0,16,0,0"
+                                                Visibility="Collapsed">
+                                        <TextBlock Text="Отели" FontWeight="SemiBold"
+                                                   Foreground="#172B4D"/>
+                                        <TextBlock x:Name="PaymentHotelsText"
+                                                   Margin="0,6,0,0" FontSize="13"
+                                                   TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <StackPanel Margin="0,16,0,0">
+                                        <TextBlock Text="Разбивка стоимости" FontWeight="SemiBold"
+                                                   Foreground="#172B4D"/>
+                                        <TextBlock x:Name="PaymentBreakdownText"
+                                                   Margin="0,6,0,0" FontSize="13"
+                                                   TextWrapping="Wrap"/>
+                                    </StackPanel>
                                     <TextBlock x:Name="PaymentStatusText"
                                                Margin="0,14,0,0"
                                                FontSize="13"
