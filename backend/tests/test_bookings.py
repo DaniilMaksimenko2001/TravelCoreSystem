@@ -1,6 +1,7 @@
 from collections.abc import Generator
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
+import re
 from types import SimpleNamespace
 
 import httpx
@@ -2706,3 +2707,178 @@ def test_refund_and_audit_event_roll_back_together(
         .count()
         == 0
     )
+
+
+def create_document_booking(
+    client: TestClient,
+    session: Session,
+    guest_passport: str,
+    *,
+    confirmed: bool,
+) -> tuple[int, int]:
+    tour = session.query(Tour).one()
+    guest = session.query(Client).filter_by(passport=guest_passport).one()
+    response = client.post(
+        "/bookings",
+        headers=headers(),
+        json={
+            **payload(session, [guest.id]),
+            "departure_date": tour.start_date.isoformat(),
+            "return_date": tour.end_date.isoformat(),
+        },
+    )
+    assert response.status_code == 201
+    booking = session.get(Booking, response.json()["id"])
+    assert booking is not None
+    traveler = next(
+        entry for entry in booking.travelers if entry.client_id == guest.id
+    )
+    if confirmed:
+        booking.status = "confirmed"
+        session.commit()
+    return booking.id, traveler.id
+
+
+def add_document_hotel(
+    client: TestClient,
+    session: Session,
+    booking_id: int,
+    name: str,
+) -> int:
+    country = session.query(Country).one()
+    tour = session.query(Tour).one()
+    hotel = Hotel(
+        country_id=country.id,
+        city="Монреаль",
+        name=name,
+        stars=4,
+        price_per_night=Decimal("125.00"),
+    )
+    session.add(hotel)
+    session.commit()
+    check_in = tour.start_date + timedelta(days=1)
+    check_out = check_in + timedelta(days=2)
+    response = client.post(
+        f"/bookings/{booking_id}/hotels",
+        headers=headers(),
+        json={
+            "hotel_id": hotel.id,
+            "check_in": check_in.isoformat(),
+            "check_out": check_out.isoformat(),
+            "rooms": 1,
+        },
+    )
+    assert response.status_code == 200
+    return next(
+        item["id"]
+        for item in response.json()["items"]
+        if item["item_type"] == "hotel"
+    )
+
+
+def test_hotel_voucher_pdf_and_access_rules(
+    client: TestClient, session: Session
+) -> None:
+    guest = session.query(Client).filter_by(passport="TRV-2").one()
+    guest.name = "Андрей"
+    guest.surname = "Фёдоров"
+    session.commit()
+
+    booking_id, _ = create_document_booking(
+        client, session, "TRV-2", confirmed=False
+    )
+    hotel_item_id = add_document_hotel(
+        client, session, booking_id, "Отель Северный"
+    )
+    booking = session.get(Booking, booking_id)
+    assert booking is not None
+    booking.status = "confirmed"
+    session.commit()
+
+    response = client.get(
+        f"/bookings/{booking_id}/documents/hotel-vouchers/{hotel_item_id}",
+        headers=headers(),
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["content-disposition"] == (
+        f'attachment; filename="voucher_booking{booking_id}_hotel{hotel_item_id}.pdf"'
+    )
+    assert response.content.startswith(b"%PDF")
+
+    assert client.get(
+        f"/bookings/{booking_id}/documents/hotel-vouchers/{hotel_item_id}",
+        headers=headers("viewer"),
+    ).status_code == 403
+    assert client.get(
+        f"/bookings/{booking_id}/documents/hotel-vouchers/999999",
+        headers=headers(),
+    ).status_code == 404
+
+    other_booking_id, other_traveler_id = create_document_booking(
+        client, session, "TRV-3", confirmed=False
+    )
+    other_hotel_id = add_document_hotel(
+        client, session, other_booking_id, "Отель Южный"
+    )
+    assert client.get(
+        f"/bookings/{booking_id}/documents/hotel-vouchers/{other_hotel_id}",
+        headers=headers(),
+    ).status_code == 404
+    assert client.get(
+        f"/bookings/{other_booking_id}/documents/tickets/{other_traveler_id}",
+        headers=headers(),
+    ).status_code == 409
+
+
+def test_traveler_ticket_pdf_has_one_page_per_flight(
+    client: TestClient, session: Session
+) -> None:
+    guest = session.query(Client).filter_by(passport="TRV-2").one()
+    guest.name = "Андрей"
+    guest.surname = "Фёдоров"
+    session.commit()
+    booking_id, traveler_id_value = create_document_booking(
+        client, session, "TRV-2", confirmed=False
+    )
+    other_booking_id, other_traveler_id = create_document_booking(
+        client, session, "TRV-3", confirmed=True
+    )
+    for _ in range(2):
+        response = client.post(
+            f"/bookings/{booking_id}/flights/manual",
+            headers=headers(),
+            json=manual_flight_payload(session, booking_id),
+        )
+        assert response.status_code == 200
+
+    booking = session.get(Booking, booking_id)
+    assert booking is not None
+    flight_item_id = next(item.id for item in booking.items if item.item_type == "flight")
+    booking.status = "confirmed"
+    session.commit()
+
+    response = client.get(
+        f"/bookings/{booking_id}/documents/tickets/{traveler_id_value}",
+        headers=headers(),
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["content-disposition"] == (
+        f'attachment; filename="tickets_booking{booking_id}_traveler{traveler_id_value}.pdf"'
+    )
+    assert response.content.startswith(b"%PDF")
+    assert len(re.findall(rb"/Type\s*/Page\b", response.content)) == 2
+
+    assert client.get(
+        f"/bookings/{booking_id}/documents/tickets/{other_traveler_id}",
+        headers=headers(),
+    ).status_code == 404
+    assert client.get(
+        f"/bookings/{other_booking_id}/documents/tickets/{other_traveler_id}",
+        headers=headers(),
+    ).json()["detail"] == "У путешественника нет перелётов"
+    assert client.get(
+        f"/bookings/{booking_id}/documents/hotel-vouchers/{flight_item_id}",
+        headers=headers(),
+    ).status_code == 404

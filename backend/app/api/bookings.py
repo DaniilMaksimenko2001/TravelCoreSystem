@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db, require_role
@@ -25,6 +25,7 @@ from app.schemas.booking_schema import (
 from app.schemas.flight_schema import ManualFlightCreate
 from app.schemas.payment_schema import BookingCancellationRead
 from app.services.booking_service import BookingService
+from app.services.document_service import DocumentService
 
 
 router = APIRouter(prefix="/bookings", tags=["Bookings"])
@@ -95,6 +96,52 @@ async def get_booking(
     except NotFoundError as exc:
         _raise_booking_error(exc)
     return BookingRead.model_validate(booking)
+
+
+@router.get(
+    "/{booking_id}/documents/hotel-vouchers/{item_id}",
+    dependencies=[booking_access],
+)
+async def download_hotel_voucher(
+    booking_id: int, item_id: int, session: Session = Depends(get_db)
+) -> Response:
+    try:
+        document = await DocumentService(session).hotel_voucher(booking_id, item_id)
+    except (NotFoundError, InvalidStateError) as exc:
+        _raise_booking_error(exc)
+    return Response(
+        content=document,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="voucher_booking{booking_id}_hotel{item_id}.pdf"'
+            )
+        },
+    )
+
+
+@router.get(
+    "/{booking_id}/documents/tickets/{traveler_id}",
+    dependencies=[booking_access],
+)
+async def download_traveler_tickets(
+    booking_id: int, traveler_id: int, session: Session = Depends(get_db)
+) -> Response:
+    try:
+        document = await DocumentService(session).traveler_tickets(
+            booking_id, traveler_id
+        )
+    except (NotFoundError, InvalidStateError) as exc:
+        _raise_booking_error(exc)
+    return Response(
+        content=document,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="tickets_booking{booking_id}_traveler{traveler_id}.pdf"'
+            )
+        },
+    )
 
 
 @router.put(
