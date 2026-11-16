@@ -748,6 +748,13 @@
                                                        Margin="0,10,0,0"
                                                        FontSize="13"
                                                        TextWrapping="Wrap"/>
+                                            <TextBlock Text="Путешественники"
+                                                       Margin="0,16,0,4"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="#172B4D"/>
+                                            <TextBlock x:Name="ConfirmationTravelersText"
+                                                       FontSize="13"
+                                                       TextWrapping="Wrap"/>
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>

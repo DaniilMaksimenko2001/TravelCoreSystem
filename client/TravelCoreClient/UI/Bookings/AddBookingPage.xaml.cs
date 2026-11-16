@@ -431,6 +431,7 @@ namespace TravelCoreClient
                     $"Итого: {_booking.TotalPrice:N2} {_booking.Currency}\n" +
                     $"Даты: {_booking.DepartureDate:dd.MM.yyyy} — {_booking.ReturnDate:dd.MM.yyyy}\n\n" +
                     FormatFlightsByTraveler();
+                ConfirmationTravelersText.Text = FormatTravelersByName();
                 _confirmationLoaded = _booking.Status == "confirmed";
                 if (!_confirmationLoaded)
                     ShowError("Успешная оплата ещё не подтверждена сервером.");
@@ -461,7 +462,7 @@ namespace TravelCoreClient
                     $"Статус: {_booking.Status}\n" +
                     $"Сумма: {_booking.TotalPrice:N2} {_booking.Currency}\n" +
                     $"Даты поездки: {_booking.DepartureDate:dd.MM.yyyy} — {_booking.ReturnDate:dd.MM.yyyy}\n" +
-                    $"Путешественники: {string.Join(", ", _booking.Travelers.Select(t => $"Клиент #{t.ClientId}"))}\n\n" +
+                    $"Путешественники: {FormatTravelersByName()}\n\n" +
                     FormatFlightsByTraveler();
                 DocumentsItemsGrid.ItemsSource = _booking.Items;
             }
@@ -483,8 +484,7 @@ namespace TravelCoreClient
                 .Select(traveler => new FlightTravelerChoice(
                     traveler.Id,
                     traveler.ClientId,
-                    _clients.FirstOrDefault(client => client.Id == traveler.ClientId)?.FullName
-                        ?? $"Клиент #{traveler.ClientId}"))
+                    GetClientFullName(traveler.ClientId)))
                 .ToList();
             FlightTravelerBox.SelectedIndex = -1;
             FlightStatusText.Text = "";
@@ -568,8 +568,7 @@ namespace TravelCoreClient
 
             var travelers = _booking.Travelers.ToDictionary(
                 traveler => traveler.Id,
-                traveler => _clients.FirstOrDefault(client => client.Id == traveler.ClientId)?.FullName
-                    ?? $"Клиент #{traveler.ClientId}");
+                traveler => GetClientFullName(traveler.ClientId));
             var flights = _booking.Items
                 .Where(item => item.ItemType == "flight" && item.FlightSnapshot != null)
                 .Select(item =>
@@ -618,8 +617,7 @@ namespace TravelCoreClient
                 if (travelerFlights.Count == 0)
                     continue;
 
-                var travelerName = _clients.FirstOrDefault(client => client.Id == traveler.ClientId)?.FullName
-                    ?? $"Клиент #{traveler.ClientId}";
+                var travelerName = GetClientFullName(traveler.ClientId);
                 lines.Add($"{travelerName}:");
                 lines.AddRange(travelerFlights.Select(FormatFlightSummary));
             }
@@ -635,6 +633,16 @@ namespace TravelCoreClient
             }
             return string.Join(Environment.NewLine, lines);
         }
+
+        private string FormatTravelersByName() =>
+            _booking == null || _booking.Travelers.Count == 0
+                ? "Путешественники не указаны."
+                : string.Join(", ", _booking.Travelers.Select(
+                    traveler => GetClientFullName(traveler.ClientId)));
+
+        private string GetClientFullName(int clientId) =>
+            _clients.FirstOrDefault(client => client.Id == clientId)?.FullName
+            ?? "Клиент не найден";
 
         private static string FormatFlightSummary(BookingItemDto item)
         {
@@ -887,7 +895,7 @@ namespace TravelCoreClient
             TravelersGrid.ItemsSource = _booking.Travelers
                 .Select(t => new TravelerRow(
                     t.ClientId,
-                    _clients.FirstOrDefault(c => c.Id == t.ClientId)?.FullName ?? $"Клиент #{t.ClientId}",
+                    GetClientFullName(t.ClientId),
                     t.ClientId == _booking.OrganizerClientId ? "Организатор" : "Путешественник"))
                 .ToList();
 
