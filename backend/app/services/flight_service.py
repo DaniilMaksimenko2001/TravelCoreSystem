@@ -172,7 +172,7 @@ class FlightService:
             "destination": request.destination,
             "beginning_of_period": request.departure_date.replace(day=1).isoformat(),
             "period_type": "month",
-            "one_way": str(request.return_date is None).lower(),
+            "one_way": "true",
             "sorting": "price",
             "currency": request.currency.lower(),
             "page": 1,
@@ -229,14 +229,9 @@ class FlightService:
             raise ValueError("Offer must be an object")
         amount = _as_decimal(raw.get("value"))
         departure_date = _parse_date(raw.get("depart_date"))
-        return_date = _parse_date(raw.get("return_date"))
         if amount is None or departure_date is None:
             raise ValueError("Cached offer is missing price or departure date")
         if departure_date != request.departure_date:
-            return None
-        if request.return_date is not None and return_date != request.return_date:
-            return None
-        if request.return_date is None and return_date is not None:
             return None
 
         unit_price = amount
@@ -262,21 +257,11 @@ class FlightService:
                 stops=transfers,
             )
         ]
-        if request.return_date is not None and return_date is not None:
-            itineraries.append(
-                FlightItinerary(
-                    origin=destination,
-                    destination=origin,
-                    departure_date=return_date,
-                )
-            )
-
         identity = json.dumps(
             {
                 "origin": request.origin,
                 "destination": request.destination,
                 "departure": departure_date.isoformat(),
-                "return": return_date.isoformat() if return_date else None,
                 "carrier": carrier,
                 "flight_number": raw.get("flight_number"),
                 "transfers": transfers,

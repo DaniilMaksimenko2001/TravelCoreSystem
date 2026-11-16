@@ -6,6 +6,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parents[2] 
 
+MAX_FLIGHTS_PER_BOOKING = 10
+
+
 class Settings(BaseSettings):
     app_name: str = "TravelCore"
     travelpayouts_token: SecretStr | None = Field(
@@ -19,6 +22,14 @@ class Settings(BaseSettings):
     payments_test_mode: bool = Field(
         default=False,
         alias="TRAVELCORE_PAYMENTS_TEST_MODE",
+    )
+    flights_manual_enabled: bool = Field(
+        default=True,
+        alias="FLIGHTS_MANUAL_ENABLED",
+    )
+    flights_test_payment_enabled: bool = Field(
+        default=False,
+        alias="FLIGHTS_TEST_PAYMENT_ENABLED",
     )
     flights_test_mode: bool = Field(
         default=False,

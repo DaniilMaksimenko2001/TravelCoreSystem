@@ -597,7 +597,6 @@ class BookingService:
                     itinerary.origin,
                     itinerary.destination,
                     itinerary.departure_date,
-                    itinerary.return_date,
                     offer.carrier,
                     tuple(offer.flight_numbers),
                 )

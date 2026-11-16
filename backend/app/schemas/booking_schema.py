@@ -12,6 +12,7 @@ from pydantic import (
     model_validator,
 )
 
+from app.core.settings import MAX_FLIGHTS_PER_BOOKING
 from app.schemas.flight_schema import FlightOffer
 
 class BookingStatus(str, Enum):
@@ -128,6 +129,22 @@ class BookingFlightCreate(BaseModel):
 
     selection_token: str = Field(min_length=1, max_length=20000)
     confirm_price_change: bool = False
+    traveler_id: int = Field(gt=0)
+    departure_at: datetime
+    arrival_at: datetime
+
+    @field_validator("departure_at", "arrival_at")
+    @classmethod
+    def require_naive_datetime(cls, value: datetime) -> datetime:
+        if value.tzinfo is not None and value.utcoffset() is not None:
+            raise ValueError("Flight times must not include a timezone")
+        return value
+
+    @model_validator(mode="after")
+    def validate_flight_times(self) -> "BookingFlightCreate":
+        if self.arrival_at <= self.departure_at:
+            raise ValueError("arrival_at must be later than departure_at")
+        return self
 
 
 class BookingTravelerRead(BaseModel):
@@ -141,6 +158,7 @@ class BookingItemRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    traveler_id: int | None
     item_type: str
     description: str
     reference_id: int | None
@@ -170,6 +188,7 @@ class BookingRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    max_flights: int = MAX_FLIGHTS_PER_BOOKING
     organizer_client_id: int
     tour_id: int
     status: BookingStatus

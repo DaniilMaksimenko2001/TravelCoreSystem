@@ -186,6 +186,9 @@ class BookingItem(Base):
     booking_id: Mapped[int] = mapped_column(
         ForeignKey("bookings.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    traveler_id: Mapped[int | None] = mapped_column(
+        ForeignKey("booking_travelers.id"), nullable=True, index=True
+    )
     item_type: Mapped[str] = mapped_column(String(30), nullable=False)
     description: Mapped[str] = mapped_column(Unicode(200), nullable=False)
     reference_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
