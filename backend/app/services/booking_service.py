@@ -1,6 +1,7 @@
 from datetime import date, datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
 import json
+from uuid import uuid4
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy import select
@@ -13,7 +14,7 @@ from app.core.exceptions import (
     NotFoundError,
     PriceChangedError,
 )
-from app.core.settings import settings
+from app.core.settings import MAX_FLIGHTS_PER_BOOKING, settings
 from app.models.booking_model import (
     Booking,
     BookingItem,
@@ -37,7 +38,12 @@ from app.schemas.booking_schema import (
     BookingStep,
     BookingUpdate,
 )
-from app.schemas.flight_schema import FlightOffer
+from app.schemas.flight_schema import (
+    FlightItinerary,
+    FlightOffer,
+    FlightSegment,
+    ManualFlightCreate,
+)
 
 
 MONEY_QUANTUM = Decimal("0.01")
@@ -165,7 +171,7 @@ class BookingService:
                     if self._has_unverified_flights(booking):
                         raise InvalidStateError(
                             "Flight prices are unverified; payment requires a verified offer "
-                            "or a signed test snapshot with TRAVELCORE_FLIGHTS_TEST_MODE=true"
+                            "or FLIGHTS_TEST_PAYMENT_ENABLED=true"
                         )
                     if not self._payment_visa_clearance_satisfied(booking):
                         raise InvalidStateError(
@@ -383,14 +389,14 @@ class BookingService:
         self,
         booking_id: int,
         offer: FlightOffer,
-        confirm_price_change: bool,
+        data: BookingFlightCreate,
         actor_user_id: int | None,
     ) -> Booking:
         return await run_in_threadpool(
             self._add_flight_sync,
             booking_id,
             offer,
-            confirm_price_change,
+            data,
             actor_user_id,
         )
 
@@ -398,117 +404,205 @@ class BookingService:
         self,
         booking_id: int,
         offer: FlightOffer,
-        confirm_price_change: bool,
+        data: BookingFlightCreate,
         actor_user_id: int | None,
     ) -> Booking:
         try:
-            booking = self._require_editable_draft(booking_id)
-            expires_at = offer.expires_at
-            if expires_at is not None and expires_at.tzinfo is None:
-                expires_at = expires_at.replace(tzinfo=timezone.utc)
-            if offer.price_check_status == "expired" or (
-                expires_at is not None and expires_at <= datetime.now(timezone.utc)
-            ):
-                raise InvalidStateError(
-                    "The selected flight offer has expired; search again"
-                )
-            if offer.currency != booking.currency:
-                raise InvalidStateError(
-                    f"Flight currency {offer.currency} does not match booking currency "
-                    f"{booking.currency}; currency conversion is not supported"
-                )
-            if offer.total_price <= 0:
-                raise InvalidStateError("The selected flight price must be positive")
-            if (
-                len(offer.currency) != 3
-                or not offer.currency.isascii()
-                or not offer.currency.isalpha()
-                or not offer.currency.isupper()
-            ):
-                raise InvalidStateError("The selected flight currency is invalid")
-            if offer.passenger_count != len(booking.travelers):
-                raise InvalidStateError(
-                    "The flight offer passenger count must match the booking travelers"
-                )
-
-            matching_item = None
-            matching_offer = None
-            for item in booking.items:
-                if item.item_type != "flight" or not item.flight_snapshot:
-                    continue
-                saved_offer = FlightOffer.model_validate_json(item.flight_snapshot)
-                if (
-                    saved_offer.provider == offer.provider
-                    and (
-                        saved_offer.offer_id == offer.offer_id
-                        or self._same_flight_selection(saved_offer, offer)
-                    )
-                ):
-                    matching_item = item
-                    matching_offer = saved_offer
-                    break
-
-            snapshot = json.dumps(
-                offer.model_dump(mode="json", exclude={"selection_token"}),
-                separators=(",", ":"),
-                sort_keys=True,
+            booking = self._require_booking(booking_id)
+            traveler = self._require_booking_traveler(
+                booking_id, data.traveler_id
             )
-            if matching_item is not None and matching_offer is not None:
-                if (
-                    matching_offer.total_price == offer.total_price
-                    and matching_offer.currency == offer.currency
-                ):
-                    raise AlreadyExistsError(
-                        "This flight offer is already selected for the booking"
-                    )
-                if not confirm_price_change:
-                    raise PriceChangedError(
-                        matching_offer.total_price, offer.total_price
-                    )
-                matching_item.description = self._flight_description(offer)
-                matching_item.quantity = 1
-                matching_item.unit_price = offer.total_price
-                matching_item.line_total = offer.total_price
-                matching_item.currency = offer.currency
-                matching_item.flight_snapshot = snapshot
-                event = (
-                    f"Flight price updated: item_id={matching_item.id}, "
-                    f"provider={offer.provider}, offer_id={offer.offer_id}, "
-                    f"previous_price={matching_offer.total_price} "
-                    f"{matching_offer.currency}, new_price={offer.total_price} "
-                    f"{offer.currency}; user confirmed the new price"
-                )
-            else:
-                item = BookingItem(
-                    booking_id=booking.id,
-                    item_type="flight",
-                    description=self._flight_description(offer),
-                    reference_id=None,
-                    quantity=1,
-                    unit_price=offer.total_price,
-                    line_total=offer.total_price,
-                    currency=offer.currency,
-                    flight_snapshot=snapshot,
-                )
-                booking.items.append(item)
-                self.session.flush()
-                event = (
-                    f"Flight added: item_id={item.id}, provider={offer.provider}, "
-                    f"offer_id={offer.offer_id}, price={offer.total_price} "
-                    f"{offer.currency}, passengers={offer.passenger_count}, "
-                    f"price_check_status={offer.price_check_status}, "
-                    f"cached={offer.is_cached}"
-                )
-
-            self._recalculate_total(booking, self._active_tour(booking.tour_id))
-            self._record_status(
-                booking, booking.status, booking.status, actor_user_id, event
+            itinerary = (
+                offer.itineraries[0] if offer.itineraries else FlightItinerary()
+            )
+            offer = offer.model_copy(
+                update={
+                    "itineraries": [
+                        itinerary.model_copy(
+                            update={
+                                "departure_date": data.departure_at.date(),
+                                "departure_at": data.departure_at,
+                                "arrival_at": data.arrival_at,
+                            }
+                        )
+                    ],
+                    "passenger_count": 1,
+                }
+            )
+            self._attach_flight(
+                booking,
+                traveler,
+                offer,
+                data.departure_at,
+                data.arrival_at,
+                actor_user_id,
             )
             self.session.commit()
             return self._get_sync(booking_id)
         except Exception:
             self.session.rollback()
             raise
+
+    async def add_manual_flight(
+        self,
+        booking_id: int,
+        data: ManualFlightCreate,
+        actor_user_id: int | None,
+    ) -> Booking:
+        return await run_in_threadpool(
+            self._add_manual_flight_sync, booking_id, data, actor_user_id
+        )
+
+    def _add_manual_flight_sync(
+        self,
+        booking_id: int,
+        data: ManualFlightCreate,
+        actor_user_id: int | None,
+    ) -> Booking:
+        try:
+            booking = self._require_booking(booking_id)
+            traveler = self._require_booking_traveler(
+                booking_id, data.traveler_id
+            )
+            segments = [
+                FlightSegment(
+                    origin=segment.origin,
+                    destination=segment.destination,
+                    departure_at=segment.departure_at,
+                    arrival_at=segment.arrival_at,
+                    carrier=segment.carrier,
+                    flight_number=segment.flight_number,
+                    cabin_class=data.cabin_class,
+                )
+                for segment in data.segments
+            ]
+            first_segment = data.segments[0]
+            last_segment = data.segments[-1]
+            offer = FlightOffer(
+                provider="manual",
+                offer_id=str(uuid4()),
+                itineraries=[
+                    FlightItinerary(
+                        origin=first_segment.origin,
+                        destination=last_segment.destination,
+                        departure_date=first_segment.departure_at.date(),
+                        departure_at=first_segment.departure_at,
+                        arrival_at=last_segment.arrival_at,
+                        stops=len(segments) - 1,
+                        segments=segments,
+                    )
+                ],
+                carrier=first_segment.carrier,
+                flight_numbers=[
+                    segment.flight_number
+                    for segment in data.segments
+                    if segment.flight_number
+                ],
+                cabin_class=data.cabin_class,
+                currency=data.currency,
+                total_price=data.price,
+                price_per_passenger=data.price,
+                passenger_count=1,
+                received_at=datetime.now(timezone.utc),
+                is_cached=False,
+                price_check_status="unsupported",
+            )
+            self._attach_flight(
+                booking,
+                traveler,
+                offer,
+                first_segment.departure_at,
+                last_segment.arrival_at,
+                actor_user_id,
+            )
+            self.session.commit()
+            return self._get_sync(booking_id)
+        except Exception:
+            self.session.rollback()
+            raise
+
+    def _attach_flight(
+        self,
+        booking: Booking,
+        traveler: BookingTraveler,
+        offer: FlightOffer,
+        departure_at: datetime,
+        arrival_at: datetime,
+        actor_user_id: int | None,
+    ) -> None:
+        if booking.status != "draft":
+            raise InvalidStateError(
+                f"Only draft bookings can be edited (current status: {booking.status})"
+            )
+        if arrival_at <= departure_at:
+            raise InvalidStateError("arrival_at must be later than departure_at")
+        if offer.total_price <= 0:
+            raise InvalidStateError("The selected flight price must be positive")
+        if offer.currency != booking.currency:
+            raise InvalidStateError(
+                f"Flight currency {offer.currency} does not match booking currency "
+                f"{booking.currency}; currency conversion is not supported"
+            )
+        if (
+            len(offer.currency) != 3
+            or not offer.currency.isascii()
+            or not offer.currency.isalpha()
+            or not offer.currency.isupper()
+        ):
+            raise InvalidStateError("The selected flight currency is invalid")
+        active_flight_count = sum(
+            item.item_type == "flight" for item in booking.items
+        )
+        if active_flight_count >= MAX_FLIGHTS_PER_BOOKING:
+            raise InvalidStateError(
+                f"В бронировании может быть не более {MAX_FLIGHTS_PER_BOOKING} перелётов"
+            )
+        for item in booking.items:
+            if item.item_type != "flight" or item.traveler_id != traveler.id:
+                continue
+            saved_offer = FlightOffer.model_validate_json(item.flight_snapshot or "")
+            if saved_offer.offer_id == offer.offer_id:
+                raise AlreadyExistsError(
+                    "This flight offer is already selected for the traveler"
+                )
+
+        expires_at = offer.expires_at
+        if expires_at is not None and expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=timezone.utc)
+        if offer.price_check_status == "expired" or (
+            expires_at is not None and expires_at <= datetime.now(timezone.utc)
+        ):
+            raise InvalidStateError(
+                "The selected flight offer has expired; search again"
+            )
+        snapshot = json.dumps(
+            offer.model_dump(mode="json", exclude={"selection_token"}),
+            separators=(",", ":"),
+            sort_keys=True,
+        )
+        item = BookingItem(
+            booking_id=booking.id,
+            traveler_id=traveler.id,
+            item_type="flight",
+            description=self._flight_description(offer),
+            reference_id=None,
+            quantity=1,
+            unit_price=offer.total_price,
+            line_total=offer.total_price,
+            currency=offer.currency,
+            flight_snapshot=snapshot,
+        )
+        booking.items.append(item)
+        self.session.flush()
+        self._recalculate_total(booking, self._active_tour(booking.tour_id))
+        event = (
+            f"Flight added: item_id={item.id}, traveler_id={traveler.id}, "
+            f"provider={offer.provider}, offer_id={offer.offer_id}, "
+            f"price={offer.total_price} {offer.currency}"
+        )
+        self._record_status(
+            booking, booking.status, booking.status, actor_user_id, event
+        )
 
     async def remove_flight(
         self,
@@ -578,35 +672,7 @@ class BookingService:
         )
         return f"{offer.carrier or offer.provider}: {route}"
 
-    @staticmethod
-    def _same_flight_selection(saved: FlightOffer, incoming: FlightOffer) -> bool:
-        def itinerary_identity(offer: FlightOffer) -> tuple[tuple[object, ...], ...]:
-            return tuple(
-                tuple(
-                    (
-                        segment.origin,
-                        segment.destination,
-                        segment.departure_at,
-                        segment.arrival_at,
-                        segment.carrier,
-                        segment.flight_number,
-                    )
-                    for segment in itinerary.segments
-                )
-                or (
-                    itinerary.origin,
-                    itinerary.destination,
-                    itinerary.departure_date,
-                    offer.carrier,
-                    tuple(offer.flight_numbers),
-                )
-                for itinerary in offer.itineraries
-            )
 
-        return (
-            bool(saved.itineraries)
-            and itinerary_identity(saved) == itinerary_identity(incoming)
-        )
 
     async def suspend(
         self,
@@ -915,6 +981,16 @@ class BookingService:
             raise NotFoundError(f"Booking with id {booking_id} was not found")
         return booking
 
+    def _require_booking_traveler(
+        self, booking_id: int, traveler_id: int
+    ) -> BookingTraveler:
+        traveler = self.session.get(BookingTraveler, traveler_id)
+        if traveler is None or traveler.booking_id != booking_id:
+            raise NotFoundError(
+                f"Traveler with id {traveler_id} was not found in booking {booking_id}"
+            )
+        return traveler
+
     def _require_editable_draft(self, booking_id: int) -> Booking:
         booking = self._require_booking(booking_id)
         if booking.status != "draft":
@@ -1078,7 +1154,10 @@ class BookingService:
                 expiry is not None and expiry <= datetime.now(timezone.utc)
             ):
                 return True
-            test_snapshot_allowed = settings.flights_test_mode and offer.is_test is True
+            test_snapshot_allowed = (
+                settings.flights_test_payment_enabled
+                and offer.provider in {"manual", "travelpayouts"}
+            )
             externally_verified = (
                 offer.price_check_status == "verified" and not offer.is_cached
             )

@@ -83,7 +83,6 @@ class FlightOffer(BaseModel):
     is_cached: bool = True
     source_found_at: datetime | None = None
     price_check_status: Literal["stale", "unsupported", "verified", "expired"] = "unsupported"
-    is_test: bool = False
     warnings: list[str] = Field(default_factory=list)
     selection_token: str | None = None
 

@@ -99,7 +99,6 @@ class FlightService:
 
         offers = offers[: request.limit]
         for offer in offers:
-            offer.is_test = bool(getattr(self.configuration, "flights_test_mode", False))
             offer.selection_token = self._create_selection_token(offer)
         return FlightSearchResponse(offers=offers, providers=[status])
 
@@ -235,8 +234,7 @@ class FlightService:
             return None
 
         unit_price = amount
-        passengers = request.passenger_count
-        total = (unit_price * passengers).quantize(Decimal("0.01"))
+        total = amount
 
         transfers = raw.get("number_of_changes")
         transfers = transfers if isinstance(transfers, int) and transfers >= 0 else None
@@ -274,10 +272,6 @@ class FlightService:
             "Travelpayouts provides cached route-level prices; current availability, "
             "exact schedule and fare are not confirmed."
         ]
-        if passengers > 1:
-            warnings.append(
-                f"Price is the cached single-adult fare multiplied by {passengers} passengers."
-            )
         not_actual = raw.get("actual") is False
         if not_actual:
             warnings.append("Travelpayouts marked this cached price as not actual.")
@@ -292,8 +286,8 @@ class FlightService:
             currency=currency,
             total_price=total,
             price_per_passenger=unit_price,
-            price_scope="all_passengers" if passengers > 1 else "single_adult",
-            passenger_count=passengers,
+            price_scope="single_adult",
+            passenger_count=1,
             received_at=datetime.now(timezone.utc),
             source_found_at=_parse_datetime(raw.get("found_at")),
             price_check_status="stale" if not_actual else "unsupported",

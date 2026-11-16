@@ -816,19 +816,20 @@ class PaymentService:
                         f"Flight offer for booking item {item.id} has expired"
                     )
                 test_snapshot_allowed = (
-                    settings.flights_test_mode and offer.is_test is True
+                    settings.flights_test_payment_enabled
+                    and offer.provider in {"manual", "travelpayouts"}
                 )
                 externally_verified = (
                     offer.price_check_status == "verified" and not offer.is_cached
                 )
                 if not test_snapshot_allowed and not externally_verified:
                     raise InvalidStateError(
-                        "Flight price rechecking is unsupported; enable "
-                        "TRAVELCORE_FLIGHTS_TEST_MODE only for a test booking"
+                        "Unverified flight prices are not allowed for payment"
                     )
+                traveler_ids = {traveler.id for traveler in booking.travelers}
                 if (
                     item.quantity != 1
-                    or offer.passenger_count != len(booking.travelers)
+                    or item.traveler_id not in traveler_ids
                     or item.unit_price != offer.total_price
                     or item.line_total != offer.total_price
                     or item.currency != offer.currency

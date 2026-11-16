@@ -31,10 +31,6 @@ class Settings(BaseSettings):
         default=False,
         alias="FLIGHTS_TEST_PAYMENT_ENABLED",
     )
-    flights_test_mode: bool = Field(
-        default=False,
-        alias="TRAVELCORE_FLIGHTS_TEST_MODE",
-    )
     jwt_secret_key: SecretStr | None = Field(
         default=None,
         alias="TRAVELCORE_JWT_SECRET_KEY",

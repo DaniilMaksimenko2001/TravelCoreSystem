@@ -24,6 +24,7 @@ from app.schemas.booking_schema import (
     BookingTravelerCreate,
     BookingUpdate,
 )
+from app.schemas.flight_schema import ManualFlightCreate
 from app.schemas.payment_schema import BookingCancellationRead
 from app.services.booking_service import BookingService
 from app.services.flight_service import FlightService
@@ -214,7 +215,7 @@ async def add_booking_flight(
         booking = await BookingService(session).add_flight(
             booking_id,
             offer,
-            data.confirm_price_change,
+            data,
             _actor_id(user),
         )
     except PriceChangedError as exc:
@@ -228,6 +229,37 @@ async def add_booking_flight(
                 "current_price": format(exc.current_price, ".2f"),
             },
         ) from exc
+    except (NotFoundError, AlreadyExistsError, InvalidStateError) as exc:
+        _raise_booking_error(exc)
+    return BookingRead.model_validate(booking)
+
+
+@router.post(
+    "/{booking_id}/flights/manual",
+    response_model=BookingRead,
+    dependencies=[booking_access],
+    responses={
+        403: {"description": "Manual flight entry is disabled"},
+        404: {"description": "Booking or traveler was not found"},
+        409: {"description": "Booking cannot accept this flight"},
+        422: {"description": "Invalid manual flight data"},
+    },
+)
+async def add_manual_booking_flight(
+    booking_id: int,
+    data: ManualFlightCreate,
+    session: Session = Depends(get_db),
+    user: User = Depends(require_role("admin", "manager")),
+) -> BookingRead:
+    if not settings.flights_manual_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Manual flight entry is disabled",
+        )
+    try:
+        booking = await BookingService(session).add_manual_flight(
+            booking_id, data, _actor_id(user)
+        )
     except (NotFoundError, AlreadyExistsError, InvalidStateError) as exc:
         _raise_booking_error(exc)
     return BookingRead.model_validate(booking)
