@@ -37,10 +37,6 @@ namespace TravelCoreClient.Services
             return page.Items;
         }
 
-        public static Task<FlightSearchResponseDto> SearchFlightsAsync(
-            FlightSearchRequestDto request) =>
-            PostAsync<FlightSearchRequestDto, FlightSearchResponseDto>("flights/search", request);
-
         public static Task<BookingDto> CreateBookingAsync(BookingCreateRequestDto request) =>
             PostAsync<BookingCreateRequestDto, BookingDto>("bookings", request);
 
@@ -52,11 +48,6 @@ namespace TravelCoreClient.Services
             int bookingId, BookingHotelRequestDto request) =>
             PostAsync<BookingHotelRequestDto, BookingDto>(
                 $"bookings/{bookingId}/hotels", request);
-
-        public static Task<BookingDto> AddFlightAsync(
-            int bookingId, BookingFlightRequestDto request) =>
-            PostAsync<BookingFlightRequestDto, BookingDto>(
-                $"bookings/{bookingId}/flights", request);
 
         public static Task<BookingDto> AddManualFlightAsync(
             int bookingId, ManualFlightRequestDto request) =>

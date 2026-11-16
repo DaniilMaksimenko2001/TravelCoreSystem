@@ -44,52 +44,10 @@ namespace TravelCoreClient.Models
         [JsonPropertyName("items")] public List<BookingHotelDto> Items { get; set; } = new();
     }
 
-    public sealed class FlightSearchRequestDto
-    {
-        [JsonPropertyName("origin")] public string Origin { get; set; } = "";
-        [JsonPropertyName("destination")] public string Destination { get; set; } = "";
-        [JsonPropertyName("departure_date")] public DateOnly DepartureDate { get; set; }
-        [JsonPropertyName("cabin_class")] public string CabinClass { get; set; } = "economy";
-        [JsonPropertyName("currency")] public string Currency { get; set; } = "RUB";
-        [JsonPropertyName("limit")] public int Limit { get; set; } = 20;
-        [JsonPropertyName("passenger_count")] public int PassengerCount { get; set; } = 1;   // новое
-    }
-
-    public sealed class FlightSearchResponseDto
-    {
-        [JsonPropertyName("offers")] public List<FlightOfferDto> Offers { get; set; } = new();
-        [JsonPropertyName("providers")] public List<FlightProviderStatusDto> Providers { get; set; } = new();
-        [JsonPropertyName("warnings")] public List<string> Warnings { get; set; } = new();
-    }
-
-    public sealed class FlightProviderStatusDto
-    {
-        [JsonPropertyName("provider")] public string Provider { get; set; } = "";
-        [JsonPropertyName("status")] public string Status { get; set; } = "";
-        [JsonPropertyName("result_count")] public int ResultCount { get; set; }
-        [JsonPropertyName("message")] public string? Message { get; set; }
-    }
     public sealed class BookingTravelerRequestDto
     {
         [JsonPropertyName("client_id")] public int ClientId { get; set; }
     }
-    public sealed class FlightRowViewModel
-    {
-        public FlightOfferDto Offer { get; }
-
-        public FlightRowViewModel(FlightOfferDto offer) => Offer = offer;
-
-        private FlightItineraryDto? Outbound => Offer.Itineraries.FirstOrDefault();
-
-        public string Route => $"{Outbound?.Origin ?? "?"} → {Outbound?.Destination ?? "?"}";
-        public DateOnly? DepartureDate => Outbound?.DepartureDate;
-        public string Carrier => string.IsNullOrWhiteSpace(Offer.Carrier) ? "—" : Offer.Carrier!;
-        public string FlightNumber => Offer.FlightNumbers.FirstOrDefault() ?? "—";
-        public string Stops => Outbound?.Stops is int s ? (s == 0 ? "без пересадок" : $"{s}") : "—";
-        public decimal Price => Offer.TotalPrice;
-        public string Currency => Offer.Currency;
-    }
-
     public sealed class FlightOfferDto
     {
         [JsonPropertyName("provider")] public string Provider { get; set; } = "";
@@ -102,64 +60,6 @@ namespace TravelCoreClient.Models
         [JsonPropertyName("total_price")]
         [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
         public decimal TotalPrice { get; set; }
-        [JsonPropertyName("price_per_passenger")]
-        [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
-        public decimal? PricePerPassenger { get; set; }
-        [JsonPropertyName("passenger_count")] public int PassengerCount { get; set; }
-        [JsonPropertyName("expires_at")] public DateTimeOffset? ExpiresAt { get; set; }
-        [JsonPropertyName("price_check_status")] public string PriceCheckStatus { get; set; } = "";
-        [JsonPropertyName("price_is_estimate")] public bool PriceIsEstimate { get; set; }
-        [JsonPropertyName("selection_token")] public string? SelectionToken { get; set; }
-
-        [JsonIgnore]
-        public string DisplayName
-        {
-            get
-            {
-                var route = string.Join(" / ", Itineraries.Select(itinerary =>
-                    $"{itinerary.Origin ?? "?"}–{itinerary.Destination ?? "?"} " +
-                    $"{itinerary.DepartureAt?.ToLocalTime().ToString("dd.MM HH:mm") ?? ""}" +
-                    (itinerary.ArrivalAt is DateTimeOffset arrival
-                        ? $"–{arrival.ToLocalTime():HH:mm}"
-                        : "") +
-                    FormatItineraryDetails(itinerary) +
-                    FormatItineraryCarrier(itinerary)));
-                var source = Provider == "travelpayouts" ? " · кэшированная цена" : "";
-                var itineraryHasFlightDetails = Itineraries.Any(itinerary =>
-                    !string.IsNullOrWhiteSpace(itinerary.Carrier)
-                    || !string.IsNullOrWhiteSpace(itinerary.FlightNumber));
-                var flights = FlightNumbers.Count == 0
-                    ? ""
-                    : $" · {string.Join(", ", FlightNumbers)}";
-                var carrier = itineraryHasFlightDetails
-                    ? ""
-                    : $" · {Carrier ?? Provider}{flights}";
-                return $"{route}{carrier} · {TotalPrice:0.00} {Currency}{source}";
-            }
-        }
-
-        private static string FormatItineraryCarrier(FlightItineraryDto itinerary)
-        {
-            var values = new[] { itinerary.Carrier, itinerary.FlightNumber }
-                .Where(value => !string.IsNullOrWhiteSpace(value));
-            var details = string.Join(" ", values);
-            return string.IsNullOrWhiteSpace(details) ? "" : $" · {details}";
-        }
-
-        private static string FormatItineraryDetails(FlightItineraryDto itinerary)
-        {
-            var details = new List<string>();
-            if (itinerary.DurationMinutes is int duration)
-                details.Add($"{duration / 60} ч {duration % 60:00} мин");
-            if (itinerary.Stops is int stops)
-                details.Add(stops == 0 ? "без пересадок" : $"{stops} перес.");
-            return details.Count == 0 ? "" : $" ({string.Join(", ", details)})";
-        }
-
-        public override string ToString()
-        {
-            return DisplayName;
-        }
     }
 
     public sealed class FlightItineraryDto
@@ -201,15 +101,6 @@ namespace TravelCoreClient.Models
         [JsonPropertyName("check_in")] public DateOnly CheckIn { get; set; }
         [JsonPropertyName("check_out")] public DateOnly CheckOut { get; set; }
         [JsonPropertyName("rooms")] public int Rooms { get; set; }
-    }
-
-    public sealed class BookingFlightRequestDto
-    {
-        [JsonPropertyName("selection_token")] public string SelectionToken { get; set; } = "";
-        [JsonPropertyName("confirm_price_change")] public bool ConfirmPriceChange { get; set; }
-        [JsonPropertyName("traveler_id")] public int TravelerId { get; set; }
-        [JsonPropertyName("departure_at")] public DateTime DepartureAt { get; set; }
-        [JsonPropertyName("arrival_at")] public DateTime ArrivalAt { get; set; }
     }
 
     public sealed class ManualFlightRequestDto
