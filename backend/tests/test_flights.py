@@ -44,6 +44,11 @@ def test_flight_search_request_validation() -> None:
         search_request(origin="London")
     with pytest.raises(ValidationError):
         search_request(departure_date=(date.today() - timedelta(days=1)).isoformat())
+
+    with pytest.raises(ValidationError):
+        search_request(return_date=(date.today() + timedelta(days=40)).isoformat())
+
+
 @pytest.mark.anyio
 async def test_travelpayouts_search_normalizes_cached_offer_and_uses_one_way() -> None:
     departure = date.today() + timedelta(days=30)
@@ -162,6 +167,12 @@ def test_travelpayouts_result_filtering_and_stable_identity() -> None:
     assert first is not None and changed is not None
     assert first.offer_id == changed.offer_id
     assert first.total_price != changed.total_price
+    two_passengers = FlightService._normalize_offer(
+        cached, search_request(passenger_count=2), "USD"
+    )
+    assert two_passengers is not None
+    assert two_passengers.total_price == 120
+    assert two_passengers.passenger_count == 1
     assert FlightService._normalize_offer(
         {**cached, "depart_date": (request.departure_date + timedelta(days=1)).isoformat()},
         request,

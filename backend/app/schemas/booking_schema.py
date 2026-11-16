@@ -150,6 +150,7 @@ class BookingFlightCreate(BaseModel):
 class BookingTravelerRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
+    id: int
     client_id: int
     added_at: datetime
 
