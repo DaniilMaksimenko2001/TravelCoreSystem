@@ -74,6 +74,8 @@ namespace TravelCoreClient
 
         private int _currentStep = 1;
         private bool _toursLoaded;
+        private bool _updatingTripDates;
+        private bool _tripDatesManuallyChanged;
         private BookingDto? _booking;
         private bool _paymentSucceeded;
         private bool _confirmationLoaded;
@@ -171,16 +173,18 @@ namespace TravelCoreClient
             }
             DestinationBox.SelectedItem = tour;
 
-            var departure = b.DepartureDate?.ToDateTime(TimeOnly.MinValue) ?? tour.StartDate;
-            var ret = b.ReturnDate?.ToDateTime(TimeOnly.MinValue) ?? tour.EndDate;
-            StartDatePicker.SelectedDate = departure;
-            EndDatePicker.SelectedDate = ret;
+            DateTime? departure = b.DepartureDate?.ToDateTime(TimeOnly.MinValue);
+            DateTime? ret = b.ReturnDate?.ToDateTime(TimeOnly.MinValue);
+            if (string.Equals(tour.Type, "hot", StringComparison.OrdinalIgnoreCase))
+            {
+                departure ??= tour.StartDate == default ? null : tour.StartDate;
+                ret ??= tour.EndDate == default ? null : tour.EndDate;
+            }
+            SetTripDates(departure, ret, manuallyChanged: true);
 
             // шаг 2: клиент и даты брони
             PrepareBookingStep();
             ClientBox.SelectedValue = b.OrganizerClientId;
-            BookingDepartureDatePicker.SelectedDate = departure;
-            BookingReturnDatePicker.SelectedDate = ret;
 
             // переход на сохранённый шаг
             int step = StepByName.TryGetValue(b.CurrentStep, out var s) ? s : 2;
@@ -266,6 +270,8 @@ namespace TravelCoreClient
         private void ShowStep(int step)
         {
             _currentStep = step;
+            if (step is 1 or 2)
+                ApplyTourDatesIfNeeded();
 
             TourPanel.Visibility = step == 1 ? Visibility.Visible : Visibility.Collapsed;
             BookingPanel.Visibility = step == 2 ? Visibility.Visible : Visibility.Collapsed;
@@ -940,6 +946,70 @@ namespace TravelCoreClient
             return true;
         }
 
+        private void DestinationBox_SelectionChanged(
+            object sender, SelectionChangedEventArgs e)
+        {
+            if (DestinationBox.SelectedItem is not BookingTourDto)
+                return;
+
+            _tripDatesManuallyChanged = false;
+            ApplyTourDatesIfNeeded();
+        }
+
+        private void TripDatePicker_SelectedDateChanged(
+            object sender, SelectionChangedEventArgs e)
+        {
+            if (_updatingTripDates || sender is not DatePicker picker)
+                return;
+
+            var isDeparture = picker == StartDatePicker ||
+                picker == BookingDepartureDatePicker;
+            var departure = isDeparture
+                ? picker.SelectedDate
+                : StartDatePicker.SelectedDate;
+            var returnDate = isDeparture
+                ? EndDatePicker.SelectedDate
+                : picker.SelectedDate;
+            SetTripDates(departure, returnDate, manuallyChanged: true);
+        }
+
+        private void ApplyTourDatesIfNeeded()
+        {
+            if (_tripDatesManuallyChanged ||
+                DestinationBox.SelectedItem is not BookingTourDto tour)
+                return;
+
+            var hasFixedDates =
+                string.Equals(tour.Type, "hot", StringComparison.OrdinalIgnoreCase) &&
+                tour.StartDate != default &&
+                tour.EndDate != default;
+            SetTripDates(
+                hasFixedDates ? tour.StartDate : null,
+                hasFixedDates ? tour.EndDate : null);
+        }
+
+        private void SetTripDates(
+            DateTime? departure,
+            DateTime? returnDate,
+            bool? manuallyChanged = null)
+        {
+            _updatingTripDates = true;
+            try
+            {
+                StartDatePicker.SelectedDate = departure;
+                EndDatePicker.SelectedDate = returnDate;
+                BookingDepartureDatePicker.SelectedDate = departure;
+                BookingReturnDatePicker.SelectedDate = returnDate;
+            }
+            finally
+            {
+                _updatingTripDates = false;
+            }
+
+            if (manuallyChanged.HasValue)
+                _tripDatesManuallyChanged = manuallyChanged.Value;
+        }
+
         // ───────────── Шаг 2: бронь ─────────────
 
         private void PrepareBookingStep()
@@ -947,8 +1017,8 @@ namespace TravelCoreClient
             if (DestinationBox.SelectedItem is BookingTourDto tour)
                 SelectedTourText.Text = tour.DisplayName;
 
-            BookingDepartureDatePicker.SelectedDate = StartDatePicker.SelectedDate;
-            BookingReturnDatePicker.SelectedDate = EndDatePicker.SelectedDate;
+            ApplyTourDatesIfNeeded();
+            SetTripDates(StartDatePicker.SelectedDate, EndDatePicker.SelectedDate);
         }
 
         private bool ValidateBookingStep()

@@ -310,6 +310,7 @@
                                           IsEditable="False"
                                           DisplayMemberPath="DisplayName"
                                           SelectedValuePath="Id"
+                                          SelectionChanged="DestinationBox_SelectionChanged"
                                           ToolTip="Выберите направление"/>
 
                                 <TextBlock Text="Даты поездки"
@@ -332,6 +333,8 @@
                                                     Height="42"
                                                     Padding="8"
                                                     FontSize="13"
+                                                    Language="ru-RU"
+                                                    SelectedDateChanged="TripDatePicker_SelectedDateChanged"
                                                     SelectedDateFormat="Short"/>
                                     </StackPanel>
 
@@ -342,6 +345,8 @@
                                                     Height="42"
                                                     Padding="8"
                                                     FontSize="13"
+                                                    Language="ru-RU"
+                                                    SelectedDateChanged="TripDatePicker_SelectedDateChanged"
                                                     SelectedDateFormat="Short"/>
                                     </StackPanel>
                                 </Grid>
@@ -402,6 +407,8 @@
                                                     Height="42"
                                                     Padding="8"
                                                     FontSize="13"
+                                                    Language="ru-RU"
+                                                    SelectedDateChanged="TripDatePicker_SelectedDateChanged"
                                                     SelectedDateFormat="Short"/>
                                     </StackPanel>
 
@@ -412,6 +419,8 @@
                                                     Height="42"
                                                     Padding="8"
                                                     FontSize="13"
+                                                    Language="ru-RU"
+                                                    SelectedDateChanged="TripDatePicker_SelectedDateChanged"
                                                     SelectedDateFormat="Short"/>
                                     </StackPanel>
                                 </Grid>
