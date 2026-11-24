@@ -30,6 +30,7 @@
 		<Page Include="UI\Payments\PaymentsPage.xaml" />
 		<Page Include="UI\Reports\ReportsPage.xaml" />
 		<Page Include="UI\Users\UsersPage.xaml" />
+		<Page Include="UI\Users\UserCreatePage.xaml" />
 		<Page Include="UI\Tours\TourCreatePage.xaml" />
 	</ItemGroup>
 	<ItemGroup>

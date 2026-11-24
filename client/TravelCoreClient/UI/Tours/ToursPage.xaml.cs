@@ -1,15 +1,6 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Text;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
 using TravelCoreClient.Services;
 
 namespace TravelCoreClient
@@ -27,16 +18,6 @@ namespace TravelCoreClient
         private void Add_Click(object sender, RoutedEventArgs e)
         {
             NavigationService.Navigate(new TourCreatePage());
-        }
-
-        private void Edit_Click(object sender, RoutedEventArgs e)
-        {
-
-        }
-
-        private void Delete_Click(object sender, RoutedEventArgs e)
-        {
-
         }
 
         private async void Refresh_Click(object sender, RoutedEventArgs e)
@@ -77,15 +58,6 @@ namespace TravelCoreClient
 
         }
 
-        private void ToursGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-
-        }
-
-        private void ToursGrid_DoubleClick(object sender, MouseButtonEventArgs e)
-        {
-
-        }
         private async void Page_Loaded(object sender, RoutedEventArgs e)
         {
             await LoadToursAsync();

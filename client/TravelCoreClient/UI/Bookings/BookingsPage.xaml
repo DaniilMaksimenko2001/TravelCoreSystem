@@ -105,13 +105,6 @@
                                     Margin="0,0,8,0"
                                     Click="Edit_Click"/>
 
-                            <Button x:Name="DeleteButton"
-                                    Content="Удалить"
-                                    Style="{StaticResource DangerButton}"
-                                    IsEnabled="False"
-                                    Margin="0,0,8,0"
-                                    Click="Delete_Click"/>
-
                             <Button x:Name="RefreshButton"
                                     Content="Обновить"
                                     Style="{StaticResource ButtonBaseStyle}"

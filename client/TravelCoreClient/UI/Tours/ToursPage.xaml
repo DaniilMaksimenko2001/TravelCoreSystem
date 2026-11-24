@@ -98,20 +98,6 @@
                                     Orientation="Horizontal"
                                     VerticalAlignment="Center">
 
-                            <Button x:Name="EditButton"
-                                    Content="Изменить"
-                                    Style="{StaticResource ButtonBaseStyle}"
-                                    IsEnabled="False"
-                                    Margin="0,0,8,0"
-                                    Click="Edit_Click"/>
-
-                            <Button x:Name="DeleteButton"
-                                    Content="Удалить"
-                                    Style="{StaticResource DangerButton}"
-                                    IsEnabled="False"
-                                    Margin="0,0,8,0"
-                                    Click="Delete_Click"/>
-
                             <Button x:Name="RefreshButton"
                                     Content="Обновить"
                                     Style="{StaticResource ButtonBaseStyle}"
@@ -162,8 +148,6 @@
                                   Style="{StaticResource AppDataGrid}"
                                   MinHeight="300"
                                   MaxHeight="620"
-                                  SelectionChanged="ToursGrid_SelectionChanged"
-                                  MouseDoubleClick="ToursGrid_DoubleClick"
                                   AutoGenerateColumns="False">
 
                             <DataGrid.Columns>

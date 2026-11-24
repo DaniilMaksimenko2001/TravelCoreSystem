@@ -20,8 +20,6 @@ namespace TravelCoreClient
         public DateTime? StartDate { get; init; }
         public string Status { get; init; } = "";
         public string CurrentStep { get; init; } = "";
-
-        public BookingDto Source { get; init; } = null!; // для Edit/Delete
     }
 
     public partial class BookingsPage : Page
@@ -98,8 +96,7 @@ namespace TravelCoreClient
                         StartDate = b.DepartureDate?.ToDateTime(TimeOnly.MinValue)
                                     ?? tour?.StartDate.ToDateTime(TimeOnly.MinValue),
                         Status = b.Status,
-                        CurrentStep = b.CurrentStep,   
-                        Source = b
+                        CurrentStep = b.CurrentStep
                     };
                 })
                 .OrderByDescending(r => r.Id)
@@ -154,7 +151,6 @@ namespace TravelCoreClient
         {
             bool hasSelection = BookingsGrid.SelectedItem is BookingRow;
             EditButton.IsEnabled = hasSelection;
-            DeleteButton.IsEnabled = hasSelection;
         }
 
         private void BookingsGrid_DoubleClick(object sender, MouseButtonEventArgs e)
@@ -196,10 +192,5 @@ namespace TravelCoreClient
             }
         }
 
-        private void Delete_Click(object sender, RoutedEventArgs e)
-        {
-            if (BookingsGrid.SelectedItem is not BookingRow row) return;
-            // row.Source: BookingDto выбранного бронирования
-        }
     }
 }

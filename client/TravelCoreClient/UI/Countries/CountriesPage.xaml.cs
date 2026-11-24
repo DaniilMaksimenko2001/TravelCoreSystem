@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using TravelCoreClient.Models;
 using TravelCoreClient.Services;
 
@@ -9,15 +8,12 @@ namespace TravelCoreClient
     public partial class CountriesPage : Page
     {
         private List<CountryDto> _all = new();
-        private bool _busy;
 
         public CountriesPage()
         {
             InitializeComponent();
             Loaded += async (_, _) => await LoadAsync();
         }
-
-        private CountryDto? Selected => CountriesGrid.SelectedItem as CountryDto;
 
         private async void RefreshButton_Click(object sender, RoutedEventArgs e) => await LoadAsync();
 
@@ -78,7 +74,6 @@ namespace TravelCoreClient
             StatusText.Text = query.Length == 0
                 ? $"Показано стран: {result.Count}"
                 : $"Найдено: {result.Count} из {_all.Count}";
-            UpdateButtons();
         }
 
         private static bool Contains(string? value, string query) =>
@@ -86,19 +81,9 @@ namespace TravelCoreClient
 
         private void SetBusy(bool busy)
         {
-            _busy = busy;
             Progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
             AddButton.IsEnabled = RefreshButton.IsEnabled = SearchBox.IsEnabled = !busy;
-            UpdateButtons();
         }
-
-        private void UpdateButtons()
-        {
-            EditButton.IsEnabled = DeleteButton.IsEnabled = !_busy && Selected is not null;
-        }
-
-        private void CountriesGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
-            UpdateButtons();
 
         private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
         {
@@ -107,40 +92,5 @@ namespace TravelCoreClient
 
         private void AddButton_Click(object sender, RoutedEventArgs e) =>
             NavigationService?.Navigate(new CountryEditPage());
-
-        private void EditButton_Click(object sender, RoutedEventArgs e) => EditSelected();
-
-        private void CountriesGrid_DoubleClick(object sender, MouseButtonEventArgs e) => EditSelected();
-
-        private void EditSelected()
-        {
-            if (Selected is { } country)
-                NavigationService?.Navigate(new CountryEditPage(country));
-        }
-
-        private async void DeleteButton_Click(object sender, RoutedEventArgs e)
-        {
-            if (Selected is not { } country) return;
-
-            var answer = MessageBox.Show($"Удалить страну «{country.Name}»?",
-                "Подтверждение", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            if (answer != MessageBoxResult.Yes) return;
-
-            SetBusy(true);
-            try
-            {
-                await CountriesService.DeleteAsync(country.Id);
-                await LoadAsync();
-            }
-            catch (Exception ex)
-            {
-                if (!ApiErrors.IsUnauthorized(ex))
-                {
-                    ErrorText.Text = ApiErrors.Describe(ex);
-                    ErrorBanner.Visibility = Visibility.Visible;
-                }
-                SetBusy(false);
-            }
-        }
     }
 }

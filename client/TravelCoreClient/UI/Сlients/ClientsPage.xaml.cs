@@ -91,14 +91,7 @@ namespace TravelCoreClient
 
         private void UpdateButtons()
         {
-            EditButton.IsEnabled = DeleteButton.IsEnabled = !_busy && Selected is not null;
-        }
-
-        private void ShowError(Exception ex)
-        {
-            if (ApiErrors.IsUnauthorized(ex)) return;
-            ErrorText.Text = ApiErrors.Describe(ex);
-            ErrorBanner.Visibility = Visibility.Visible;
+            EditButton.IsEnabled = !_busy && Selected is not null;
         }
 
         private void ClientsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
@@ -124,26 +117,5 @@ namespace TravelCoreClient
                 NavigationService?.Navigate(new ClientEditPage(client));
         }
 
-        private async void Delete_Click(object sender, RoutedEventArgs e)
-        {
-            if (Selected is not { } client) return;
-
-            var answer = MessageBox.Show(
-                $"Удалить клиента {client.FullName}?", "Подтверждение",
-                MessageBoxButton.YesNo, MessageBoxImage.Question);
-            if (answer != MessageBoxResult.Yes) return;
-
-            SetBusy(true);
-            try
-            {
-                await ClientsService.DeleteAsync(client.Id);
-                await LoadAsync();
-            }
-            catch (Exception ex)
-            {
-                ShowError(ex);
-                SetBusy(false);
-            }
-        }
     }
 }

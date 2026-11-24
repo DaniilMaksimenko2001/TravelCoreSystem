@@ -9,6 +9,9 @@ namespace TravelCoreClient
         public UsersPage()
         {
             InitializeComponent();
+            AddButton.Visibility = Session.IsInRole("admin")
+                ? Visibility.Visible
+                : Visibility.Collapsed;
             Loaded += async (_, _) => await LoadAsync();
         }
 
@@ -44,5 +47,8 @@ namespace TravelCoreClient
         }
 
         private async void Refresh_Click(object sender, RoutedEventArgs e) => await LoadAsync();
+
+        private void Add_Click(object sender, RoutedEventArgs e) =>
+            NavigationService?.Navigate(new UserCreatePage());
     }
 }

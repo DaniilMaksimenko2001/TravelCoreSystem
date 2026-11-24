@@ -16,6 +16,7 @@ from app.api.reports import router as reports_router
 from app.api.users import router as users_router
 from app.core.dependencies import get_db
 from app.core.security import get_current_user
+from app.core.security import verify_password
 from app.db.tables import Base, register_models
 from app.models.booking_model import Booking
 from app.models.client_model import Client
@@ -220,6 +221,93 @@ def test_list_users_is_admin_only_and_excludes_password_hash(client: TestClient)
     }
     assert "password_hash" not in users[0]
     assert client.get("/users", headers=headers("manager")).status_code == 403
+
+
+def test_create_user_is_admin_only_and_hashes_password(
+    client: TestClient, session: Session
+) -> None:
+    response = client.post(
+        "/users",
+        headers=headers("admin"),
+        json={
+            "username": "new.manager",
+            "password": "valid-password-123",
+            "name": "Алексей",
+            "surname": "Смирнов",
+            "patronym": "Иванович",
+            "email": "new.manager@example.com",
+            "role": "manager",
+        },
+    )
+
+    assert response.status_code == 201
+    result = response.json()
+    assert result["username"] == "new.manager"
+    assert result["role"] == "manager"
+    assert result["is_active"] is True
+    assert "password_hash" not in result
+    created = session.query(User).filter_by(username="new.manager").one()
+    assert created.password_hash != "valid-password-123"
+    assert verify_password("valid-password-123", created.password_hash)
+    assert client.post(
+        "/users",
+        headers=headers("manager"),
+        json={
+            "username": "blocked.manager",
+            "password": "valid-password-123",
+            "name": "Blocked",
+            "surname": "Manager",
+            "email": "blocked.manager@example.com",
+            "role": "manager",
+        },
+    ).status_code == 403
+
+
+def test_create_user_rejects_duplicate_username_and_email(
+    client: TestClient,
+) -> None:
+    payload = {
+        "username": "new.manager",
+        "password": "valid-password-123",
+        "name": "Alex",
+        "surname": "Smith",
+        "email": "new.manager@example.com",
+        "role": "manager",
+    }
+    assert client.post(
+        "/users", headers=headers("admin"), json=payload
+    ).status_code == 201
+    duplicate_username = client.post(
+        "/users",
+        headers=headers("admin"),
+        json={**payload, "email": "other@example.com"},
+    )
+    assert duplicate_username.status_code == 409
+    duplicate_email = client.post(
+        "/users",
+        headers=headers("admin"),
+        json={**payload, "username": "other.manager"},
+    )
+    assert duplicate_email.status_code == 409
+
+
+def test_create_user_validates_password_and_role(client: TestClient) -> None:
+    payload = {
+        "username": "new.manager",
+        "password": "short",
+        "name": "Alex",
+        "surname": "Smith",
+        "email": "new.manager@example.com",
+        "role": "manager",
+    }
+    assert client.post(
+        "/users", headers=headers("admin"), json=payload
+    ).status_code == 422
+    assert client.post(
+        "/users",
+        headers=headers("admin"),
+        json={**payload, "password": "valid-password-123", "role": "viewer"},
+    ).status_code == 422
 
 
 def test_booking_report_applies_creation_date_range_and_returns_country_totals(

@@ -31,10 +31,6 @@
                                        Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button x:Name="EditButton" Content="Изменить" Style="{StaticResource ButtonBaseStyle}"
-                                    IsEnabled="False" Margin="0,0,8,0" Click="EditButton_Click"/>
-                            <Button x:Name="DeleteButton" Content="Удалить" Style="{StaticResource DangerButton}"
-                                    IsEnabled="False" Margin="0,0,8,0" Click="DeleteButton_Click"/>
                             <Button x:Name="RefreshButton" Content="Обновить" Style="{StaticResource ButtonBaseStyle}"
                                     Click="RefreshButton_Click"/>
                         </StackPanel>
@@ -50,8 +46,6 @@
                     <Grid>
                         <DataGrid x:Name="CountriesGrid" Style="{StaticResource AppDataGrid}"
                                   MinHeight="340" MaxHeight="680"
-                                  SelectionChanged="CountriesGrid_SelectionChanged"
-                                  MouseDoubleClick="CountriesGrid_DoubleClick"
                                   AutoGenerateColumns="False">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Название" Binding="{Binding Name}"

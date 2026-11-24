@@ -11,5 +11,14 @@ namespace TravelCoreClient.Services
             await ApiErrors.ThrowIfErrorAsync(response);
             return await response.Content.ReadFromJsonAsync<List<UserReadDto>>() ?? new();
         }
+
+        public static async Task<UserReadDto> CreateAsync(UserCreateRequest request)
+        {
+            using var response = await ApiClient.Http.PostAsJsonAsync("users", request);
+            await ApiErrors.ThrowIfErrorAsync(response);
+            return await response.Content.ReadFromJsonAsync<UserReadDto>()
+                ?? throw new System.Text.Json.JsonException(
+                    "The server returned an empty response.");
+        }
     }
 }
