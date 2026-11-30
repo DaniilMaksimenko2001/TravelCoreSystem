@@ -104,10 +104,10 @@
                                    VerticalAlignment="Center"/>
                         <StackPanel Grid.Column="1" Orientation="Horizontal">
                             <Button x:Name="InProgressEditButton" Content="Изменить"
-                                    Style="{StaticResource PrimaryButton}"
+                                    Style="{StaticResource ActionPrimaryButtonStyle}"
                                     IsEnabled="False" Click="EditSelected_Click"/>
                             <Button x:Name="InProgressRefreshButton" Content="Обновить"
-                                    Margin="10,0,0,0" Style="{StaticResource ButtonBaseStyle}"
+                                    Margin="10,0,0,0" Style="{StaticResource ActionButtonStyle}"
                                     IsEnabled="False" Click="RefreshSelected_Click"/>
                         </StackPanel>
                     </Grid>
@@ -144,10 +144,10 @@
                                    VerticalAlignment="Center"/>
                         <StackPanel Grid.Column="1" Orientation="Horizontal">
                             <Button x:Name="CompletedViewButton" Content="Просмотреть результат"
-                                    Style="{StaticResource PrimaryButton}"
+                                    Style="{StaticResource ActionPrimaryButtonStyle}"
                                     IsEnabled="False" Click="ViewSelected_Click"/>
                             <Button x:Name="CompletedCancelButton" Content="Отменить"
-                                    Margin="10,0,0,0" Style="{StaticResource DangerButton}"
+                                    Margin="10,0,0,0" Style="{StaticResource ActionDangerButtonStyle}"
                                     IsEnabled="False" Click="CancelSelected_Click"/>
                         </StackPanel>
                     </Grid>

@@ -23,6 +23,7 @@
 		<Page Include="UI\TravelCoreTheme.xaml" />
 		<Page Include="UI\UnavailableSectionPage.xaml" />
 		<Page Include="UI\Сlients\ClientEditPage.xaml" />
+		<Page Include="UI\Сlients\ClientInfoPage.xaml" />
 		<Page Include="UI\Countries\CountryEditPage.xaml" />
 		<Page Include="UI\Tours\ToursPage.xaml" />
 		<Page Include="UI\Bookings\BookingsPage.xaml" />

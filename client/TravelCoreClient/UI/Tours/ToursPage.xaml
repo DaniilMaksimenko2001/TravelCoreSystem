@@ -107,30 +107,38 @@
                     </Grid>
 
                     <Grid Margin="0,0,0,16">
-                        <TextBox x:Name="SearchBox"
-                                 Style="{StaticResource InputTextBox}"
-                                 TextChanged="SearchBox_TextChanged"/>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid>
+                            <TextBox x:Name="SearchBox"
+                                     Style="{StaticResource InputTextBox}"
+                                     TextChanged="SearchBox_TextChanged"/>
 
-                        <TextBlock Text="Поиск по направлению или датам поездки"
-                                   Foreground="#8795AA"
-                                   VerticalAlignment="Center"
-                                   Margin="13,0,0,0"
-                                   IsHitTestVisible="False">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Visibility"
-                                            Value="Collapsed"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Text, ElementName=SearchBox}"
-                                                     Value="">
-                                            <Setter Property="Visibility"
-                                                    Value="Visible"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
+                            <TextBlock Text="Поиск по названию, стране, типу, цене или датам"
+                                       Foreground="#8795AA"
+                                       VerticalAlignment="Center"
+                                       Margin="13,0,0,0"
+                                       IsHitTestVisible="False">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                        <Button x:Name="ClearSearchButton" Grid.Column="1" Content="Очистить"
+                                Style="{StaticResource ButtonBaseStyle}" Margin="10,0,0,0"
+                                Click="ClearSearch_Click"/>
                     </Grid>
+                    <TextBlock x:Name="ResultCountText" Foreground="{StaticResource MutedBrush}"
+                               Margin="0,-8,0,14"/>
 
                     <Border x:Name="ErrorBanner"
                             Background="{StaticResource ErrorBrush}"

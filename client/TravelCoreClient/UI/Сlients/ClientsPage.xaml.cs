@@ -92,6 +92,7 @@ namespace TravelCoreClient
         private void UpdateButtons()
         {
             EditButton.IsEnabled = !_busy && Selected is not null;
+            InfoButton.IsEnabled = !_busy && Selected is not null;
         }
 
         private void ClientsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
@@ -109,12 +110,20 @@ namespace TravelCoreClient
 
         private void Edit_Click(object sender, RoutedEventArgs e) => EditSelected();
 
-        private void ClientsGrid_DoubleClick(object sender, MouseButtonEventArgs e) => EditSelected();
+        private void Info_Click(object sender, RoutedEventArgs e) => OpenInfo();
+
+        private void ClientsGrid_DoubleClick(object sender, MouseButtonEventArgs e) => OpenInfo();
 
         private void EditSelected()
         {
             if (Selected is { } client)
                 NavigationService?.Navigate(new ClientEditPage(client));
+        }
+
+        private void OpenInfo()
+        {
+            if (Selected is { } client)
+                NavigationService?.Navigate(new ClientInfoPage(client.Id));
         }
 
     }

@@ -2,12 +2,21 @@
 using System.Collections.Generic;
 using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
 using TravelCoreClient.Models;
 
 namespace TravelCoreClient.Services
 {
     public static class ClientsService
     {
+        public static async Task<ClientDto> GetByIdAsync(int id)
+        {
+            using var response = await ApiClient.Http.GetAsync($"clients/{id}");
+            await ApiErrors.ThrowIfErrorAsync(response);
+            return await response.Content.ReadFromJsonAsync<ClientDto>()
+                ?? throw new JsonException("The server returned an empty client response.");
+        }
+
         public static async Task<List<ClientDto>> GetAllAsync()
         {
             var resp = await ApiClient.Http.GetAsync("clients");

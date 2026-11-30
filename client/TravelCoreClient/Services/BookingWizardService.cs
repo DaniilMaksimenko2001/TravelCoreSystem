@@ -43,6 +43,8 @@ namespace TravelCoreClient.Services
         public static Task<BookingDto> GetBookingAsync(int bookingId) =>
             GetAsync<BookingDto>($"bookings/{bookingId}");
         public static Task<List<BookingDto>> GetAllBookings() => GetAsync<List<BookingDto>>("bookings");
+        public static Task<List<BookingDto>> GetBookingsPageAsync(int offset, int limit) =>
+            GetAsync<List<BookingDto>>($"bookings?offset={offset}&limit={limit}");
         public static Task<BookingDto> CancelBookingAsync(int bookingId) =>
             PostAsync<object, BookingDto>($"bookings/{bookingId}/cancel", new { });
 

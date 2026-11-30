@@ -101,6 +101,27 @@
     <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource ButtonBaseStyle}">
         <Setter Property="Foreground" Value="{StaticResource ErrorTextBrush}"/>
     </Style>
+    <Style x:Key="ActionButtonStyle" TargetType="Button" BasedOn="{StaticResource ButtonBaseStyle}">
+        <Setter Property="Width" Value="200"/>
+        <Setter Property="Height" Value="44"/>
+        <Setter Property="Padding" Value="8,10"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="ActionPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource ActionButtonStyle}">
+        <Setter Property="Background" Value="{StaticResource PrimaryBrush}"/>
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="BorderBrush" Value="{StaticResource PrimaryBrush}"/>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{StaticResource PrimaryHoverBrush}"/>
+                <Setter Property="BorderBrush" Value="{StaticResource PrimaryHoverBrush}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="ActionDangerButtonStyle" TargetType="Button" BasedOn="{StaticResource ActionButtonStyle}">
+        <Setter Property="Foreground" Value="{StaticResource ErrorTextBrush}"/>
+    </Style>
     <Style x:Key="NavButton" TargetType="ToggleButton">
         <Setter Property="Foreground" Value="#D1DDF1"/>
         <Setter Property="Background" Value="Transparent"/>
