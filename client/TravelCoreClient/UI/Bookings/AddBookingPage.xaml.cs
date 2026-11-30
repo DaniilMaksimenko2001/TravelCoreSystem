@@ -20,11 +20,21 @@ namespace TravelCoreClient
     public partial class AddBookingPage : Page
     {
         private BookingDto? _existing;
+        private bool _readOnly;
 
         public AddBookingPage(BookingDto booking) : this()
         {
             _existing = booking;
         }
+
+        public AddBookingPage(BookingDto booking, bool readOnly) : this()
+        {
+            _existing = booking;
+            _readOnly = readOnly;
+            if (readOnly)
+                PageTitleText.Text = "Результат бронирования";
+        }
+
         private const int LastStep = 8;
 
         // Что отправляем серверу для каждого шага клиента (индекс = номер шага - 1)
@@ -131,6 +141,25 @@ namespace TravelCoreClient
 
         private async void Page_Loaded(object sender, RoutedEventArgs e)
         {
+            if (_readOnly)
+            {
+                try
+                {
+                    await LoadClientsAsync();
+                    if (_booking == null)
+                    {
+                        _booking = _existing;
+                        _existing = null;
+                    }
+                    ShowStep(8);
+                }
+                catch (Exception ex)
+                {
+                    ShowError($"Не удалось загрузить данные: {ex.Message}");
+                }
+                return;
+            }
+
             ShowStep(_currentStep);
 
             if (_toursLoaded)
@@ -308,6 +337,13 @@ namespace TravelCoreClient
 
         private void UpdateNextButton()
         {
+            if (_readOnly)
+            {
+                BackButton.IsEnabled = false;
+                NextButton.IsEnabled = false;
+                return;
+            }
+
             NextButton.IsEnabled = _currentStep switch
             {
                 6 => _paymentSucceeded,

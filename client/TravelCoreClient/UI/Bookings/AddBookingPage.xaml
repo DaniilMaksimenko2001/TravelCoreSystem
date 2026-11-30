@@ -110,7 +110,8 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel>
-                <TextBlock Text="Новое бронирование"
+                <TextBlock x:Name="PageTitleText"
+                           Text="Новое бронирование"
                            FontSize="27"
                            FontWeight="Bold"
                            Foreground="#172B4D"/>

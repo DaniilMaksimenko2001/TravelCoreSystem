@@ -4,193 +4,303 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using TravelCoreClient.Models;
 using TravelCoreClient.Services;
 
 namespace TravelCoreClient
 {
-
     public sealed class BookingRow
     {
-        public int Id { get; init; }
+        public BookingDto Booking { get; init; } = null!;
+        public int Id => Booking.Id;
         public string ClientName { get; init; } = "";
         public string Destination { get; init; } = "";
-        public DateTime BookingDate { get; init; }
+        public DateTime BookingDate => Booking.CreatedAt;
         public DateTime? StartDate { get; init; }
-        public string Status { get; init; } = "";
-        public string CurrentStep { get; init; } = "";
+        public string Status => Booking.Status;
+        public string CurrentStep => Booking.CurrentStep;
+        public bool IsCompleted =>
+            Status is "completed" or "cancelled" ||
+            (Status == "confirmed" && CurrentStep == "documents");
+        public bool CanEdit => Status == "draft";
+        public bool CanViewResult =>
+            Status == "cancelled" ||
+            (Status == "confirmed" && CurrentStep == "documents");
+        public bool CanCancel =>
+            Status is "draft" or "visa_pending" or "awaiting_payment" or "confirmed";
     }
 
     public partial class BookingsPage : Page
     {
-
         private List<BookingRow> _allRows = new();
+        private Dictionary<int, string> _clientNames = new();
+        private Dictionary<int, TourDto> _toursById = new();
 
         public BookingsPage()
         {
             InitializeComponent();
         }
 
-        // ---------- Загрузка ----------
-
-        private async void Page_Loaded(object sender, RoutedEventArgs e)
-        {
+        private async void Page_Loaded(object sender, RoutedEventArgs e) =>
             await LoadBookingsAsync();
-        }
 
-        private async void Refresh_Click(object sender, RoutedEventArgs e)
-        {
+        private async void Refresh_Click(object sender, RoutedEventArgs e) =>
             await LoadBookingsAsync();
-        }
 
         private async Task LoadBookingsAsync()
         {
             Progress.Visibility = Visibility.Visible;
             RefreshButton.IsEnabled = false;
+            AddButton.IsEnabled = false;
+            SearchBox.IsEnabled = false;
             ErrorBanner.Visibility = Visibility.Collapsed;
 
             try
             {
-                // три запроса параллельно
                 var bookingsTask = BookingWizardService.GetAllBookings();
                 var clientsTask = ClientsService.GetAllAsync();
                 var toursTask = ToursService.GetAllAsync();
                 await Task.WhenAll(bookingsTask, clientsTask, toursTask);
 
-                List<BookingDto> bookings = bookingsTask.Result;
-
-                var clientNames = clientsTask.Result
-                    .ToDictionary(c => c.Id, c => c.FullName);
-
-                // ToursService напрямую (не GetToursAsync): там нет фильтра по IsActive,
-                // и бронирования на неактивные туры не потеряют направление
-                var tours = toursTask.Result.ToDictionary(t => t.Id);
-
-                // TODO: справочник стран. Пока пусто, и в "Направлении" будет название тура.
-                // Когда появится CountriesService:
-                // var countries = (await CountriesService.GetAllAsync())
-                //     .ToDictionary(c => c.Id, c => c.Name);
-                var countries = new Dictionary<int, string>();
-
-                _allRows = bookings.Select(b =>
-                {
-                    tours.TryGetValue(b.TourId, out var tour);
-
-                    string clientName = clientNames.TryGetValue(b.OrganizerClientId, out var cn)
-                        ? cn
-                        : $"Клиент #{b.OrganizerClientId}";
-
-                    string destination = "—";
-                    if (tour != null)
-                        destination = countries.TryGetValue(tour.CountryId, out var country)
-                            ? country
-                            : tour.Name;
-
-                    return new BookingRow
-                    {
-                        Id = b.Id,
-                        ClientName = clientName,
-                        Destination = destination,
-                        BookingDate = b.CreatedAt,
-                        StartDate = b.DepartureDate?.ToDateTime(TimeOnly.MinValue)
-                                    ?? tour?.StartDate.ToDateTime(TimeOnly.MinValue),
-                        Status = b.Status,
-                        CurrentStep = b.CurrentStep
-                    };
-                })
-                .OrderByDescending(r => r.Id)
-                .ToList();
-
+                _clientNames = clientsTask.Result.ToDictionary(c => c.Id, c => c.FullName);
+                _toursById = toursTask.Result.ToDictionary(t => t.Id);
+                _allRows = bookingsTask.Result
+                    .Select(CreateRow)
+                    .OrderByDescending(row => row.Id)
+                    .ToList();
                 ApplyFilter();
+                StatusText.Text = $"Загружено бронирований: {_allRows.Count}";
             }
             catch (Exception ex)
             {
-                if (!ApiErrors.IsUnauthorized(ex))
-                {
-                    ErrorText.Text = ApiErrors.Describe(ex);
-                    ErrorBanner.Visibility = Visibility.Visible;
-                }
+                ShowError(ex);
             }
             finally
             {
                 Progress.Visibility = Visibility.Collapsed;
                 RefreshButton.IsEnabled = true;
+                AddButton.IsEnabled = true;
+                SearchBox.IsEnabled = true;
             }
         }
 
-        // ---------- Поиск и счётчики ----------
+        private BookingRow CreateRow(BookingDto booking)
+        {
+            var clientName = _clientNames.TryGetValue(booking.OrganizerClientId, out var name)
+                ? name
+                : $"Клиент #{booking.OrganizerClientId}";
+            var destination = _toursById.TryGetValue(booking.TourId, out var tour)
+                ? tour.Name
+                : "—";
+
+            return new BookingRow
+            {
+                Booking = booking,
+                ClientName = clientName,
+                Destination = destination,
+                StartDate = booking.DepartureDate?.ToDateTime(TimeOnly.MinValue)
+                    ?? (tour == null ? null : tour.StartDate.ToDateTime(TimeOnly.MinValue))
+            };
+        }
 
         private void ApplyFilter()
         {
-            var q = SearchBox.Text.Trim();
-            var filtered = string.IsNullOrEmpty(q)
-                ? _allRows
-                : _allRows.Where(r =>
-                      r.ClientName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                      r.Destination.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                      r.Status.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
+            var query = SearchBox.Text.Trim();
+            var filtered = _allRows
+                .Where(row => query.Length == 0 ||
+                    row.ClientName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    row.Destination.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    row.Status.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    (row.Status == "cancelled" &&
+                     "canceled".Contains(query, StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+            var inProgress = filtered.Where(row => !row.IsCompleted).ToList();
+            var completed = filtered.Where(row => row.IsCompleted).ToList();
 
-            BookingsGrid.ItemsSource = filtered;
-            EmptyState.Visibility = filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            InProgressGrid.ItemsSource = inProgress;
+            CompletedGrid.ItemsSource = completed;
+            ClearSelections();
+            InProgressEmptyState.Visibility = inProgress.Count == 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            CompletedEmptyState.Visibility = completed.Count == 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
             TotalCountText.Text = _allRows.Count.ToString();
-            PendingCountText.Text = _allRows.Count(r =>
-                string.Equals(r.Status, "pending", StringComparison.OrdinalIgnoreCase)).ToString();
+            PendingCountText.Text = _allRows.Count(row => !row.IsCompleted).ToString();
             FilteredCountText.Text = filtered.Count.ToString();
         }
 
         private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
         {
-            if (!IsLoaded) return;
-            ApplyFilter();
+            if (IsLoaded)
+                ApplyFilter();
         }
 
-        // ---------- Таблица и кнопки ----------
-
-        private void BookingsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            bool hasSelection = BookingsGrid.SelectedItem is BookingRow;
-            EditButton.IsEnabled = hasSelection;
-        }
-
-        private void BookingsGrid_DoubleClick(object sender, MouseButtonEventArgs e)
-        {
-            Edit_Click(sender, e);
-        }
-
-        private void Add_Click(object sender, RoutedEventArgs e)
-        {
+        private void Add_Click(object sender, RoutedEventArgs e) =>
             NavigationService?.Navigate(new AddBookingPage());
+
+        private void InProgressGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (InProgressGrid.SelectedItem != null)
+                CompletedGrid.SelectedItem = null;
+            UpdateActionButtons();
         }
 
-        private async void Edit_Click(object sender, RoutedEventArgs e)
+        private void CompletedGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (BookingsGrid.SelectedItem is not BookingRow row) return;
+            if (CompletedGrid.SelectedItem != null)
+                InProgressGrid.SelectedItem = null;
+            UpdateActionButtons();
+        }
+
+        private void ClearSelections()
+        {
+            InProgressGrid.SelectedItem = null;
+            CompletedGrid.SelectedItem = null;
+            UpdateActionButtons();
+        }
+
+        private void UpdateActionButtons()
+        {
+            var inProgress = InProgressGrid.SelectedItem as BookingRow;
+            var completed = CompletedGrid.SelectedItem as BookingRow;
+            InProgressEditButton.IsEnabled = inProgress?.CanEdit == true;
+            InProgressRefreshButton.IsEnabled = inProgress != null;
+            CompletedViewButton.IsEnabled = completed?.CanViewResult == true;
+            CompletedCancelButton.IsEnabled = completed?.CanCancel == true;
+        }
+
+        private async void RefreshSelected_Click(object sender, RoutedEventArgs e)
+        {
+            if (InProgressGrid.SelectedItem is not BookingRow row)
+                return;
+
+            InProgressRefreshButton.IsEnabled = false;
+            try
+            {
+                var booking = await BookingWizardService.GetBookingAsync(row.Id);
+                ReplaceRow(booking);
+                ErrorBanner.Visibility = Visibility.Collapsed;
+            }
+            catch (Exception ex)
+            {
+                ShowError(ex);
+            }
+            finally
+            {
+                UpdateActionButtons();
+            }
+        }
+
+        private async void EditSelected_Click(object sender, RoutedEventArgs e) =>
+            await OpenForEditAsync();
+
+        private async void InProgressGrid_DoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e) =>
+            await OpenForEditAsync();
+
+        private async Task OpenForEditAsync()
+        {
+            if (InProgressGrid.SelectedItem is not BookingRow row || !row.CanEdit)
+                return;
 
             try
             {
                 var booking = await BookingWizardService.GetBookingAsync(row.Id);
-
-                // значения Status подставь свои, я их не видел
-                if (booking.Status is "paid" or "cancelled")
+                if (booking.Status != "draft")
                 {
-                    ErrorText.Text = "Это бронирование уже нельзя изменить.";
-                    ErrorBanner.Visibility = Visibility.Visible;
+                    ShowError("Изменять можно только бронирования в статусе draft.");
+                    ReplaceRow(booking);
                     return;
                 }
 
-                ErrorBanner.Visibility = Visibility.Collapsed;
                 NavigationService?.Navigate(new AddBookingPage(booking));
             }
             catch (Exception ex)
             {
-                if (!ApiErrors.IsUnauthorized(ex))
-                {
-                    ErrorText.Text = ApiErrors.Describe(ex);
-                    ErrorBanner.Visibility = Visibility.Visible;
-                }
+                ShowError(ex);
             }
         }
 
+        private async void ViewSelected_Click(object sender, RoutedEventArgs e) =>
+            await ViewSelectedResultAsync();
+
+        private async void CompletedGrid_DoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e) =>
+            await ViewSelectedResultAsync();
+
+        private async Task ViewSelectedResultAsync()
+        {
+            if (CompletedGrid.SelectedItem is not BookingRow row || !row.CanViewResult)
+                return;
+
+            try
+            {
+                var booking = await BookingWizardService.GetBookingAsync(row.Id);
+                if (booking.Status != "cancelled" &&
+                    (booking.Status != "confirmed" || booking.CurrentStep != "documents"))
+                {
+                    ShowError("Результат доступен только для подтверждённой брони на шаге «Документы».");
+                    ReplaceRow(booking);
+                    return;
+                }
+
+                NavigationService?.Navigate(new AddBookingPage(booking, readOnly: true));
+            }
+            catch (Exception ex)
+            {
+                ShowError(ex);
+            }
+        }
+
+        private async void CancelSelected_Click(object sender, RoutedEventArgs e)
+        {
+            if (CompletedGrid.SelectedItem is not BookingRow row || !row.CanCancel)
+                return;
+
+            var answer = MessageBox.Show(
+                $"Отменить бронирование №{row.Id}?",
+                "Подтверждение отмены",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+            if (answer != MessageBoxResult.Yes)
+                return;
+
+            CompletedCancelButton.IsEnabled = false;
+            try
+            {
+                await BookingWizardService.CancelBookingAsync(row.Id);
+                await LoadBookingsAsync();
+            }
+            catch (Exception ex)
+            {
+                ShowError(ex);
+            }
+            finally
+            {
+                UpdateActionButtons();
+            }
+        }
+
+        private void ReplaceRow(BookingDto booking)
+        {
+            _allRows.RemoveAll(row => row.Id == booking.Id);
+            _allRows.Add(CreateRow(booking));
+            _allRows = _allRows.OrderByDescending(row => row.Id).ToList();
+            ApplyFilter();
+        }
+
+        private void ShowError(Exception ex)
+        {
+            if (ApiErrors.IsUnauthorized(ex))
+                return;
+
+            ShowError(ApiErrors.Describe(ex));
+        }
+
+        private void ShowError(string message)
+        {
+            ErrorText.Text = message;
+            ErrorBanner.Visibility = Visibility.Visible;
+        }
     }
 }
