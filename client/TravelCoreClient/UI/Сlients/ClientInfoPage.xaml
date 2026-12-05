@@ -11,10 +11,9 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <Button Content="← Назад" Style="{StaticResource ButtonBaseStyle}"
-                        VerticalAlignment="Center" Click="Back_Click"/>
+                        VerticalAlignment="Center" Command="{Binding BackCommand}"/>
                 <StackPanel Grid.Column="1" Margin="20,0,0,0" VerticalAlignment="Center">
-                    <TextBlock x:Name="ClientTitleText" Text="Информация о клиенте"
-                               Style="{StaticResource PageTitle}"/>
+                    <TextBlock Text="{Binding ClientTitle}" Style="{StaticResource PageTitle}"/>
                     <TextBlock Text="Данные клиента и история бронирований"
                                Style="{StaticResource PageSubtitle}" Margin="0,6,0,0"/>
                 </StackPanel>
@@ -27,31 +26,31 @@
                     <UniformGrid Columns="2">
                         <StackPanel Margin="0,0,18,14">
                             <TextBlock Text="ID клиента" Style="{StaticResource FieldLabel}"/>
-                            <TextBlock x:Name="ClientIdText" Foreground="{StaticResource NavyBrush}"/>
+                            <TextBlock Text="{Binding ClientIdText}" Foreground="{StaticResource NavyBrush}"/>
                         </StackPanel>
                         <StackPanel Margin="0,0,0,14">
                             <TextBlock Text="Фамилия" Style="{StaticResource FieldLabel}"/>
-                            <TextBlock x:Name="SurnameText" Foreground="{StaticResource NavyBrush}"/>
+                            <TextBlock Text="{Binding Surname}" Foreground="{StaticResource NavyBrush}"/>
                         </StackPanel>
                         <StackPanel Margin="0,0,18,14">
                             <TextBlock Text="Имя" Style="{StaticResource FieldLabel}"/>
-                            <TextBlock x:Name="NameText" Foreground="{StaticResource NavyBrush}"/>
+                            <TextBlock Text="{Binding Name}" Foreground="{StaticResource NavyBrush}"/>
                         </StackPanel>
                         <StackPanel Margin="0,0,0,14">
                             <TextBlock Text="Email" Style="{StaticResource FieldLabel}"/>
-                            <TextBlock x:Name="EmailText" Foreground="{StaticResource NavyBrush}"/>
+                            <TextBlock Text="{Binding Email}" Foreground="{StaticResource NavyBrush}"/>
                         </StackPanel>
                         <StackPanel Margin="0,0,18,14">
                             <TextBlock Text="Телефон" Style="{StaticResource FieldLabel}"/>
-                            <TextBlock x:Name="PhoneText" Foreground="{StaticResource NavyBrush}"/>
+                            <TextBlock Text="{Binding Phone}" Foreground="{StaticResource NavyBrush}"/>
                         </StackPanel>
                         <StackPanel Margin="0,0,0,14">
                             <TextBlock Text="Паспорт" Style="{StaticResource FieldLabel}"/>
-                            <TextBlock x:Name="PassportText" Foreground="{StaticResource NavyBrush}"/>
+                            <TextBlock Text="{Binding Passport}" Foreground="{StaticResource NavyBrush}"/>
                         </StackPanel>
                         <StackPanel Margin="0,0,18,0">
                             <TextBlock Text="Дата регистрации" Style="{StaticResource FieldLabel}"/>
-                            <TextBlock x:Name="CreatedAtText" Foreground="{StaticResource NavyBrush}"/>
+                            <TextBlock Text="{Binding CreatedAt}" Foreground="{StaticResource NavyBrush}"/>
                         </StackPanel>
                     </UniformGrid>
                 </StackPanel>
@@ -61,28 +60,28 @@
                 <Border Style="{StaticResource MetricCard}" Margin="0,0,10,0">
                     <StackPanel>
                         <TextBlock Text="Всего броней" Style="{StaticResource PageSubtitle}" FontSize="14"/>
-                        <TextBlock x:Name="TotalBookingsText" Text="—" Foreground="{StaticResource NavyBrush}"
+                        <TextBlock Text="{Binding TotalBookings}" Foreground="{StaticResource NavyBrush}"
                                    FontSize="26" FontWeight="Bold" Margin="0,7,0,0"/>
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource MetricCard}" Margin="0,0,10,0">
                     <StackPanel>
                         <TextBlock Text="В работе" Style="{StaticResource PageSubtitle}" FontSize="14"/>
-                        <TextBlock x:Name="InProgressBookingsText" Text="—" Foreground="{StaticResource NavyBrush}"
+                        <TextBlock Text="{Binding InProgressBookingsCount}" Foreground="{StaticResource NavyBrush}"
                                    FontSize="26" FontWeight="Bold" Margin="0,7,0,0"/>
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource MetricCard}" Margin="0,0,10,0">
                     <StackPanel>
                         <TextBlock Text="Завершённых" Style="{StaticResource PageSubtitle}" FontSize="14"/>
-                        <TextBlock x:Name="CompletedBookingsText" Text="—" Foreground="{StaticResource NavyBrush}"
+                        <TextBlock Text="{Binding CompletedBookingsCount}" Foreground="{StaticResource NavyBrush}"
                                    FontSize="26" FontWeight="Bold" Margin="0,7,0,0"/>
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource MetricCard}">
                     <StackPanel>
                         <TextBlock Text="Отменённых" Style="{StaticResource PageSubtitle}" FontSize="14"/>
-                        <TextBlock x:Name="CancelledBookingsText" Text="—" Foreground="{StaticResource NavyBrush}"
+                        <TextBlock Text="{Binding CancelledBookingsCount}" Foreground="{StaticResource NavyBrush}"
                                    FontSize="26" FontWeight="Bold" Margin="0,7,0,0"/>
                     </StackPanel>
                 </Border>
@@ -92,18 +91,49 @@
                 <StackPanel>
                     <TextBlock Text="История бронирований"
                                Style="{StaticResource SectionTitle}" Margin="0,0,0,16"/>
-                    <Border x:Name="ErrorBanner" Background="{StaticResource ErrorBrush}"
-                            CornerRadius="10" Padding="14" Margin="0,0,0,14"
-                            Visibility="Collapsed">
-                        <TextBlock x:Name="ErrorText" Foreground="{StaticResource ErrorTextBrush}"
+                    <Border Background="{StaticResource ErrorBrush}"
+                            CornerRadius="10" Padding="14" Margin="0,0,0,14">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasError}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding ErrorMessage}"
+                                   Foreground="{StaticResource ErrorTextBrush}"
                                    TextWrapping="Wrap"/>
                     </Border>
 
-                    <TextBlock x:Name="LoadingText" Text="Загрузка..."
-                               Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12"/>
-                    <TextBlock x:Name="EmptyBookingsText" Text="У клиента пока нет бронирований"
-                               Foreground="{StaticResource MutedBrush}" Margin="0,0,0,16"
-                               Visibility="Collapsed"/>
+                    <TextBlock Text="Загрузка..." Foreground="{StaticResource MutedBrush}"
+                               Margin="0,0,0,12">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsLoading}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Text="У клиента пока нет бронирований"
+                               Foreground="{StaticResource MutedBrush}" Margin="0,0,0,16">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasNoBookings}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                     <Grid Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -112,20 +142,35 @@
                         <TextBlock Text="В работе" Style="{StaticResource SectionTitle}"
                                    VerticalAlignment="Center"/>
                         <StackPanel Grid.Column="1" Orientation="Horizontal">
-                            <Button x:Name="InProgressEditButton" Content="Изменить"
+                            <Button Content="Изменить"
                                     Style="{StaticResource ActionPrimaryButtonStyle}"
-                                    IsEnabled="False" Click="EditSelected_Click"/>
-                            <Button x:Name="InProgressRefreshButton" Content="Обновить"
+                                    Command="{Binding EditCommand}"
+                                    CommandParameter="{Binding SelectedInProgressBooking}"/>
+                            <Button Content="Обновить"
                                     Margin="10,0,0,0" Style="{StaticResource ActionButtonStyle}"
-                                    IsEnabled="False" Click="RefreshSelected_Click"/>
+                                    Command="{Binding RefreshCommand}"
+                                    CommandParameter="{Binding SelectedInProgressBooking}"/>
                         </StackPanel>
                     </Grid>
-                    <DataGrid x:Name="InProgressGrid" Style="{StaticResource AppDataGrid}"
+                    <DataGrid ItemsSource="{Binding InProgressBookings}"
+                              SelectedItem="{Binding SelectedInProgressBooking, Mode=TwoWay}"
                               MinHeight="130" MaxHeight="360" AutoGenerateColumns="False"
-                              IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow"
-                              Visibility="Collapsed"
-                              SelectionChanged="InProgressGrid_SelectionChanged"
-                              MouseDoubleClick="InProgressGrid_DoubleClick">
+                              IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow">
+                        <DataGrid.Style>
+                            <Style TargetType="DataGrid" BasedOn="{StaticResource AppDataGrid}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasInProgressBookings}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.Style>
+                        <DataGrid.InputBindings>
+                            <MouseBinding MouseAction="LeftDoubleClick"
+                                          Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType={x:Type DataGrid}}}"
+                                          CommandParameter="{Binding SelectedItem, RelativeSource={RelativeSource AncestorType={x:Type DataGrid}}}"/>
+                        </DataGrid.InputBindings>
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="№ бронирования" Binding="{Binding Id}" Width="0.8*"/>
                             <DataGridTextColumn Header="Направление" Binding="{Binding Destination}" Width="1.5*"/>
@@ -142,9 +187,19 @@
                                                 Width="1.1*"/>
                         </DataGrid.Columns>
                     </DataGrid>
-                    <TextBlock x:Name="InProgressEmptyText" Text="Нет бронирований"
-                               Foreground="{StaticResource MutedBrush}" Margin="0,8,0,18"
-                               Visibility="Collapsed"/>
+                    <TextBlock Text="Нет бронирований"
+                               Foreground="{StaticResource MutedBrush}" Margin="0,8,0,18">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ShowInProgressEmptyState}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
 
                     <Grid Margin="0,8,0,10">
                         <Grid.ColumnDefinitions>
@@ -154,20 +209,35 @@
                         <TextBlock Text="Завершённые" Style="{StaticResource SectionTitle}"
                                    VerticalAlignment="Center"/>
                         <StackPanel Grid.Column="1" Orientation="Horizontal">
-                            <Button x:Name="CompletedViewButton" Content="Просмотреть результат"
+                            <Button Content="Просмотреть результат"
                                     Style="{StaticResource ActionPrimaryButtonStyle}"
-                                    IsEnabled="False" Click="ViewResult_Click"/>
-                            <Button x:Name="CompletedCancelButton" Content="Отменить"
+                                    Command="{Binding ViewResultCommand}"
+                                    CommandParameter="{Binding SelectedCompletedBooking}"/>
+                            <Button Content="Отменить"
                                     Margin="10,0,0,0" Style="{StaticResource ActionDangerButtonStyle}"
-                                    IsEnabled="False" Click="CancelSelected_Click"/>
+                                    Command="{Binding CancelCommand}"
+                                    CommandParameter="{Binding SelectedCompletedBooking}"/>
                         </StackPanel>
                     </Grid>
-                    <DataGrid x:Name="CompletedGrid" Style="{StaticResource AppDataGrid}"
+                    <DataGrid ItemsSource="{Binding CompletedBookings}"
+                              SelectedItem="{Binding SelectedCompletedBooking, Mode=TwoWay}"
                               MinHeight="130" MaxHeight="360" AutoGenerateColumns="False"
-                              IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow"
-                              Visibility="Collapsed"
-                              SelectionChanged="CompletedGrid_SelectionChanged"
-                              MouseDoubleClick="CompletedGrid_DoubleClick">
+                              IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow">
+                        <DataGrid.Style>
+                            <Style TargetType="DataGrid" BasedOn="{StaticResource AppDataGrid}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasCompletedBookings}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.Style>
+                        <DataGrid.InputBindings>
+                            <MouseBinding MouseAction="LeftDoubleClick"
+                                          Command="{Binding DataContext.ViewResultCommand, RelativeSource={RelativeSource AncestorType={x:Type DataGrid}}}"
+                                          CommandParameter="{Binding SelectedItem, RelativeSource={RelativeSource AncestorType={x:Type DataGrid}}}"/>
+                        </DataGrid.InputBindings>
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="№ бронирования" Binding="{Binding Id}" Width="0.8*"/>
                             <DataGridTextColumn Header="Направление" Binding="{Binding Destination}" Width="1.5*"/>
@@ -184,11 +254,21 @@
                                                 Width="1.1*"/>
                         </DataGrid.Columns>
                     </DataGrid>
-                    <TextBlock x:Name="CompletedEmptyText" Text="Нет бронирований"
-                               Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0"
-                               Visibility="Collapsed"/>
-                    <TextBlock x:Name="StatusText" Foreground="{StaticResource MutedBrush}"
-                               Margin="0,12,0,0"/>
+                    <TextBlock Text="Нет бронирований"
+                               Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ShowCompletedEmptyState}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Text="{Binding StatusMessage}"
+                               Foreground="{StaticResource MutedBrush}" Margin="0,12,0,0"/>
                 </StackPanel>
             </Border>
         </StackPanel>
