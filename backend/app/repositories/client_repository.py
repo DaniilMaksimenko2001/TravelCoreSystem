@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.models.client_model import Client
@@ -16,3 +16,18 @@ class ClientRepository(BaseRepository[Client]):
     def get_all(self) -> list[Client]:
         statement = select(Client).order_by(Client.id)
         return list(self.session.scalars(statement).all())
+
+    def delete_by_id(self, client_id: int) -> bool:
+        client = self.get(client_id)
+        if client is None:
+            return False
+
+        if self.session.get_bind().dialect.name == "sqlite":
+            self.session.delete(client)
+        else:
+            self.session.expunge(client)
+            self.session.execute(
+                text("EXEC dbo.usp_delete_client @client_id = :id"),
+                {"id": client_id},
+            )
+        return True

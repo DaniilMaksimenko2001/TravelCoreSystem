@@ -1,6 +1,5 @@
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
 
 from app.core.exceptions import AlreadyExistsError, NotFoundError
@@ -93,17 +92,9 @@ class ClientService:
 
     def _delete_sync(self, client_id: int) -> None:
         try:
-            client = self.repository.get(client_id)
-            if client is None:
+            if not self.repository.delete_by_id(client_id):
                 raise NotFoundError(f"Client with id {client_id} was not found")
 
-            # убираем объект из сессии, чтобы ORM не пытался сам его удалить
-            self.session.expunge(client)
-
-            self.session.execute(
-                text("EXEC dbo.usp_delete_client @client_id = :id"),
-                {"id": client_id},
-            )
             self.session.commit()
         except NotFoundError:
             self.session.rollback()
