@@ -42,11 +42,20 @@ namespace TravelCoreClient.Services
 
         public static Task<BookingDto> GetBookingAsync(int bookingId) =>
             GetAsync<BookingDto>($"bookings/{bookingId}");
+        public static Task<List<PaymentDto>> GetBookingPaymentsAsync(int bookingId) =>
+            GetAsync<List<PaymentDto>>($"bookings/{bookingId}/payments");
         public static Task<List<BookingDto>> GetAllBookings() => GetAsync<List<BookingDto>>("bookings");
         public static Task<List<BookingDto>> GetBookingsPageAsync(int offset, int limit) =>
             GetAsync<List<BookingDto>>($"bookings?offset={offset}&limit={limit}");
         public static Task<BookingDto> CancelBookingAsync(int bookingId) =>
             PostAsync<object, BookingDto>($"bookings/{bookingId}/cancel", new { });
+        public static async Task<BookingDto> CompleteBookingAsync(int bookingId)
+        {
+            using var response = await ApiClient.Http.PostAsync(
+                $"bookings/{bookingId}/complete", content: null);
+            await ApiErrors.ThrowIfErrorAsync(response);
+            return await ReadResponseAsync<BookingDto>(response);
+        }
 
         public static Task<byte[]> GetHotelVoucherAsync(int bookingId, int itemId) =>
             GetBytesAsync($"bookings/{bookingId}/documents/hotel-vouchers/{itemId}");

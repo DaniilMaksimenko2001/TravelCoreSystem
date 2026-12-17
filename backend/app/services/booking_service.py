@@ -693,6 +693,73 @@ class BookingService:
             self._cancel_sync, booking_id, reason, actor_user_id
         )
 
+    async def complete(
+        self, booking_id: int, actor_user_id: int | None
+    ) -> Booking:
+        return await run_in_threadpool(
+            self._complete_sync, booking_id, actor_user_id
+        )
+
+    def _complete_sync(
+        self, booking_id: int, actor_user_id: int | None
+    ) -> Booking:
+        try:
+            booking = self._require_booking(booking_id)
+            if booking.status == "completed":
+                raise InvalidStateError("The booking is already completed")
+            if booking.status != "confirmed":
+                raise InvalidStateError(
+                    "Only confirmed bookings can be completed "
+                    f"(current status: '{booking.status}')"
+                )
+
+            payments = self.payment_repository.list_for_booking_for_update(
+                booking_id
+            )
+            successful_payments = [
+                payment for payment in payments if payment.status == "succeeded"
+            ]
+            if not successful_payments:
+                raise InvalidStateError(
+                    "A successful payment is required before completing the booking"
+                )
+            if any(payment.requires_manual_review for payment in successful_payments):
+                raise InvalidStateError(
+                    "A successful payment requires manual review; "
+                    "the booking cannot be completed"
+                )
+            if any(
+                payment.currency != booking.currency
+                for payment in successful_payments
+            ):
+                raise InvalidStateError(
+                    "Successful payment currency does not match the booking"
+                )
+
+            paid_amount = sum(
+                (payment.amount for payment in successful_payments),
+                Decimal("0.00"),
+            )
+            if paid_amount < booking.total_price:
+                raise InvalidStateError(
+                    "The booking cannot be completed until it is fully paid"
+                )
+
+            old_status = booking.status
+            booking.status = "completed"
+            self._record_status(
+                booking,
+                old_status,
+                "completed",
+                actor_user_id,
+                "Booking manually completed",
+            )
+            self.session.commit()
+            return self._get_sync(booking.id)
+        except Exception:
+            self.session.rollback()
+            raise
+
     def _cancel_sync(
         self,
         booking_id: int,

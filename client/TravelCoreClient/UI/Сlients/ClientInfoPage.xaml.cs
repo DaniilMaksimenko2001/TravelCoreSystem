@@ -21,7 +21,7 @@ namespace TravelCoreClient
                     else
                         NavigationService?.Navigate(new ClientsPage());
                 },
-                booking => NavigationService?.Navigate(new AddBookingPage(booking)),
+                booking => BookingWorkflowNavigation.Open(NavigationService, booking),
                 booking => NavigationService?.Navigate(
                     new AddBookingPage(booking, readOnly: true)),
                 bookingId => MessageBox.Show(

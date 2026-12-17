@@ -7,6 +7,7 @@ using System.Windows.Input;
 using TravelCoreClient.Commands;
 using TravelCoreClient.Models;
 using TravelCoreClient.Services;
+using TravelCoreClient;
 
 namespace TravelCoreClient.ViewModels
 {
@@ -69,7 +70,9 @@ namespace TravelCoreClient.ViewModels
             BackCommand = new RelayCommand(_navigateBack);
             EditCommand = new AsyncRelayCommand(
                 EditBookingAsync,
-                parameter => !IsLoading && parameter is BookingRow { CanEdit: true });
+                parameter => !IsLoading &&
+                    parameter is BookingRow row &&
+                    BookingWorkflowNavigation.CanOpen(row.Booking));
             RefreshCommand = new AsyncRelayCommand(
                 _ => LoadAsync(null),
                 parameter => !IsLoading && parameter is BookingRow);
@@ -167,6 +170,7 @@ namespace TravelCoreClient.ViewModels
             {
                 if (Set(ref _selectedInProgressBooking, value))
                 {
+                    OnPropertyChanged(nameof(EditBookingToolTip));
                     if (value is not null)
                         SelectedCompletedBooking = null;
                     CommandManager.InvalidateRequerySuggested();
@@ -180,12 +184,24 @@ namespace TravelCoreClient.ViewModels
             {
                 if (Set(ref _selectedCompletedBooking, value))
                 {
+                    OnPropertyChanged(nameof(ViewResultToolTip));
+                    OnPropertyChanged(nameof(CancelBookingToolTip));
                     if (value is not null)
                         SelectedInProgressBooking = null;
                     CommandManager.InvalidateRequerySuggested();
                 }
             }
         }
+        public string EditBookingToolTip =>
+            BookingWorkflowNavigation.GetOpenTooltip(SelectedInProgressBooking?.Booking);
+        public string ViewResultToolTip => SelectedCompletedBooking is null
+            ? "Выберите бронирование в списке."
+            : "Просмотреть результат бронирования.";
+        public string CancelBookingToolTip => SelectedCompletedBooking is null
+            ? "Выберите бронирование в списке."
+            : SelectedCompletedBooking.CanCancel
+                ? "Отменить выбранное бронирование."
+                : "Отменить бронь в текущем статусе нельзя.";
 
         private async Task LoadAsync(object? _)
         {
@@ -264,16 +280,17 @@ namespace TravelCoreClient.ViewModels
 
         private async Task EditBookingAsync(object? parameter)
         {
-            if (parameter is not BookingRow row || !row.CanEdit)
+            if (parameter is not BookingRow row ||
+                !BookingWorkflowNavigation.CanOpen(row.Booking))
                 return;
 
             try
             {
                 var booking = await BookingWizardService.GetBookingAsync(row.Id);
-                if (booking.Status != "draft")
+                if (!BookingWorkflowNavigation.CanOpen(booking))
                 {
-                    ShowError("Изменять можно только бронирования в статусе draft.");
                     await LoadAsync(null);
+                    ShowError(BookingWorkflowNavigation.GetUnavailableReason(booking));
                     return;
                 }
 
@@ -293,11 +310,10 @@ namespace TravelCoreClient.ViewModels
             try
             {
                 var booking = await BookingWizardService.GetBookingAsync(row.Id);
-                if (booking.Status != "cancelled" &&
-                    (booking.Status != "confirmed" || booking.CurrentStep != "documents"))
+                if (booking.Status is not ("cancelled" or "completed" or "expired"))
                 {
-                    ShowError("Результат доступен только на финальном шаге бронирования.");
                     await LoadAsync(null);
+                    ShowError("Просмотр доступен только для завершённой, отменённой или истёкшей брони.");
                     return;
                 }
 

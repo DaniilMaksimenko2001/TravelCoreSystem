@@ -4,7 +4,7 @@
       Title="Бронирования"
       Loaded="Page_Loaded">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer x:Name="BookingsScrollViewer" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="36">
 
             <Grid Margin="0,0,0,24">
@@ -53,7 +53,8 @@
                 </Border>
             </UniformGrid>
 
-            <Border Style="{StaticResource Card}">
+            <Border Style="{StaticResource Card}"
+                    HorizontalAlignment="Stretch">
                 <StackPanel>
                     <Grid Margin="0,0,0,18">
                         <Grid.ColumnDefinitions>
@@ -115,7 +116,8 @@
                               MinHeight="130" MaxHeight="360" AutoGenerateColumns="False"
                               IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow"
                               SelectionChanged="InProgressGrid_SelectionChanged"
-                              MouseDoubleClick="InProgressGrid_DoubleClick">
+                              MouseDoubleClick="InProgressGrid_DoubleClick"
+                              PreviewMouseWheel="DataGrid_PreviewMouseWheel">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="№ бронирования" Binding="{Binding Id}" Width="0.8*"/>
                             <DataGridTextColumn Header="Клиент" Binding="{Binding ClientName}"
@@ -134,7 +136,12 @@
                     <TextBlock x:Name="InProgressEmptyState" Text="Нет бронирований в работе."
                                Foreground="{StaticResource MutedBrush}" Margin="0,8,0,18"
                                Visibility="Collapsed"/>
+                </StackPanel>
+            </Border>
 
+            <Border Style="{StaticResource Card}" HorizontalAlignment="Stretch"
+                    Margin="0,20,0,0">
+                <StackPanel>
                     <Grid Margin="0,8,0,10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -155,7 +162,8 @@
                               MinHeight="130" MaxHeight="360" AutoGenerateColumns="False"
                               IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow"
                               SelectionChanged="CompletedGrid_SelectionChanged"
-                              MouseDoubleClick="CompletedGrid_DoubleClick">
+                              MouseDoubleClick="CompletedGrid_DoubleClick"
+                              PreviewMouseWheel="DataGrid_PreviewMouseWheel">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="№ бронирования" Binding="{Binding Id}" Width="0.8*"/>
                             <DataGridTextColumn Header="Клиент" Binding="{Binding ClientName}"

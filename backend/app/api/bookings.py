@@ -385,6 +385,25 @@ async def cancel_booking(
     return BookingRead.model_validate(booking)
 
 
+@router.post(
+    "/{booking_id}/complete",
+    response_model=BookingRead,
+    dependencies=[booking_access],
+)
+async def complete_booking(
+    booking_id: int,
+    session: Session = Depends(get_db),
+    user: User = Depends(require_role("admin", "manager")),
+) -> BookingRead:
+    try:
+        booking = await BookingService(session).complete(
+            booking_id, _actor_id(user)
+        )
+    except (NotFoundError, InvalidStateError) as exc:
+        _raise_booking_error(exc)
+    return BookingRead.model_validate(booking)
+
+
 @router.get(
     "/{booking_id}/cancellation",
     response_model=BookingCancellationRead,

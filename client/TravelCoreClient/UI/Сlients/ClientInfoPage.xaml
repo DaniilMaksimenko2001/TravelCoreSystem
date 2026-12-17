@@ -7,15 +7,15 @@
         <Style x:Key="ClientFieldLabelStyle" TargetType="TextBlock"
                BasedOn="{StaticResource FieldLabel}">
             <Setter Property="FontSize" Value="21"/>
-            <Setter Property="Margin" Value="0,0,0,8"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
         </Style>
         <Style x:Key="ClientFieldValueStyle" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource NavyBrush}"/>
-            <Setter Property="FontSize" Value="36"/>
+            <Setter Property="FontSize" Value="27"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-            <Setter Property="MaxHeight" Value="92"/>
+            <Setter Property="MaxHeight" Value="72"/>
             <Setter Property="ToolTip"
                     Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
         </Style>
@@ -41,27 +41,27 @@
                     <TextBlock Text="Данные клиента" Style="{StaticResource SectionTitle}"
                                Margin="0,0,0,18"/>
                     <UniformGrid Columns="2">
-                        <StackPanel Margin="0,0,18,14">
+                        <StackPanel Margin="0,0,18,10">
                             <TextBlock Text="ID клиента" Style="{StaticResource ClientFieldLabelStyle}"/>
                             <TextBlock Text="{Binding ClientIdText}" Style="{StaticResource ClientFieldValueStyle}"/>
                         </StackPanel>
-                        <StackPanel Margin="0,0,0,14">
+                        <StackPanel Margin="0,0,0,10">
                             <TextBlock Text="Фамилия" Style="{StaticResource ClientFieldLabelStyle}"/>
                             <TextBlock Text="{Binding Surname}" Style="{StaticResource ClientFieldValueStyle}"/>
                         </StackPanel>
-                        <StackPanel Margin="0,0,18,14">
+                        <StackPanel Margin="0,0,18,10">
                             <TextBlock Text="Имя" Style="{StaticResource ClientFieldLabelStyle}"/>
                             <TextBlock Text="{Binding Name}" Style="{StaticResource ClientFieldValueStyle}"/>
                         </StackPanel>
-                        <StackPanel Margin="0,0,0,14">
+                        <StackPanel Margin="0,0,0,10">
                             <TextBlock Text="Email" Style="{StaticResource ClientFieldLabelStyle}"/>
                             <TextBlock Text="{Binding Email}" Style="{StaticResource ClientFieldValueStyle}"/>
                         </StackPanel>
-                        <StackPanel Margin="0,0,18,14">
+                        <StackPanel Margin="0,0,18,10">
                             <TextBlock Text="Телефон" Style="{StaticResource ClientFieldLabelStyle}"/>
                             <TextBlock Text="{Binding Phone}" Style="{StaticResource ClientFieldValueStyle}"/>
                         </StackPanel>
-                        <StackPanel Margin="0,0,0,14">
+                        <StackPanel Margin="0,0,0,10">
                             <TextBlock Text="Паспорт" Style="{StaticResource ClientFieldLabelStyle}"/>
                             <TextBlock Text="{Binding Passport}" Style="{StaticResource ClientFieldValueStyle}"/>
                         </StackPanel>
@@ -162,11 +162,15 @@
                             <Button Content="Изменить"
                                     Style="{StaticResource ActionPrimaryButtonStyle}"
                                     Command="{Binding EditCommand}"
-                                    CommandParameter="{Binding SelectedInProgressBooking}"/>
+                                    CommandParameter="{Binding SelectedInProgressBooking}"
+                                    ToolTip="{Binding EditBookingToolTip}"
+                                    ToolTipService.ShowOnDisabled="True"/>
                             <Button Content="Обновить"
                                     Margin="10,0,0,0" Style="{StaticResource ActionButtonStyle}"
                                     Command="{Binding RefreshCommand}"
-                                    CommandParameter="{Binding SelectedInProgressBooking}"/>
+                                    CommandParameter="{Binding SelectedInProgressBooking}"
+                                    ToolTip="Выберите бронирование в списке"
+                                    ToolTipService.ShowOnDisabled="True"/>
                         </StackPanel>
                     </Grid>
                     <DataGrid ItemsSource="{Binding InProgressBookings}"
@@ -229,11 +233,15 @@
                             <Button Content="Просмотреть результат"
                                     Style="{StaticResource ActionPrimaryButtonStyle}"
                                     Command="{Binding ViewResultCommand}"
-                                    CommandParameter="{Binding SelectedCompletedBooking}"/>
+                                    CommandParameter="{Binding SelectedCompletedBooking}"
+                                    ToolTip="{Binding ViewResultToolTip}"
+                                    ToolTipService.ShowOnDisabled="True"/>
                             <Button Content="Отменить"
                                     Margin="10,0,0,0" Style="{StaticResource ActionDangerButtonStyle}"
                                     Command="{Binding CancelCommand}"
-                                    CommandParameter="{Binding SelectedCompletedBooking}"/>
+                                    CommandParameter="{Binding SelectedCompletedBooking}"
+                                    ToolTip="{Binding CancelBookingToolTip}"
+                                    ToolTipService.ShowOnDisabled="True"/>
                         </StackPanel>
                     </Grid>
                     <DataGrid ItemsSource="{Binding CompletedBookings}"

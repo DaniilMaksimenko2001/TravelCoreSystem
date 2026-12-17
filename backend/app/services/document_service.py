@@ -62,7 +62,7 @@ class DocumentService:
         )
 
     def _hotel_voucher_sync(self, booking_id: int, item_id: int) -> bytes:
-        booking = self._confirmed_booking(booking_id)
+        booking = self._document_booking(booking_id)
         item = next(
             (
                 candidate
@@ -107,7 +107,7 @@ class DocumentService:
         )
 
     def _traveler_tickets_sync(self, booking_id: int, traveler_id: int) -> bytes:
-        booking = self._confirmed_booking(booking_id)
+        booking = self._document_booking(booking_id)
         traveler = next(
             (entry for entry in booking.travelers if entry.id == traveler_id),
             None,
@@ -182,13 +182,13 @@ class DocumentService:
 
         return self._render_pdf_pages(pages)
 
-    def _confirmed_booking(self, booking_id: int) -> Booking:
+    def _document_booking(self, booking_id: int) -> Booking:
         booking = self.repository.get(booking_id)
         if booking is None:
             raise NotFoundError(f"Booking with id {booking_id} was not found")
-        if booking.status != "confirmed":
+        if booking.status not in {"confirmed", "completed"}:
             raise InvalidStateError(
-                "Документы доступны только для подтверждённой брони"
+                "Документы доступны только для подтверждённой или завершённой брони"
             )
         return booking
 

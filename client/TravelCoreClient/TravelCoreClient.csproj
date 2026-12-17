@@ -13,6 +13,7 @@
 	<!--Прописываем пути вручную-->
 	<ItemGroup>
 		<ApplicationDefinition Include="App.xaml" />
+		<PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
 		<PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
 		<PackageReference Include="OxyPlot.Wpf" Version="2.2.1" />
 		<Page Include="UI\MainWindow.xaml" />

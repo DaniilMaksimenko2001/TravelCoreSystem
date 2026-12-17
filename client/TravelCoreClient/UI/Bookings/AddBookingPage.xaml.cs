@@ -21,18 +21,30 @@ namespace TravelCoreClient
     {
         private BookingDto? _existing;
         private bool _readOnly;
+        private bool _allowCompletion;
 
-        public AddBookingPage(BookingDto booking) : this()
+        public AddBookingPage(BookingDto booking) : this(booking, readOnly: false)
         {
-            _existing = booking;
         }
 
-        public AddBookingPage(BookingDto booking, bool readOnly) : this()
+        public AddBookingPage(BookingDto booking, bool readOnly)
+            : this(
+                booking,
+                readOnly,
+                allowCompletion: readOnly && booking.Status == "confirmed")
+        {
+        }
+
+        public AddBookingPage(
+            BookingDto booking, bool readOnly, bool allowCompletion) : this()
         {
             _existing = booking;
             _readOnly = readOnly;
+            _allowCompletion = allowCompletion;
             if (readOnly)
-                PageTitleText.Text = "Результат бронирования";
+                PageTitleText.Text = allowCompletion
+                    ? "Документы бронирования"
+                    : "Результат бронирования";
         }
 
         private const int LastStep = 8;
@@ -89,6 +101,7 @@ namespace TravelCoreClient
         private BookingDto? _booking;
         private bool _paymentSucceeded;
         private bool _confirmationLoaded;
+        private bool _isCompleting;
         private readonly ObservableCollection<ManualFlightSegmentInput> _manualFlightSegments = new();
 
         private sealed record FlightTravelerChoice(int Id, int ClientId, string DisplayName);
@@ -321,7 +334,7 @@ namespace TravelCoreClient
             StepCounter.Text = $"Шаг {step} из {LastStep}";
 
             BackButton.IsEnabled = step > 1;
-            NextButton.Content = step == LastStep ? "Завершить" : "Далее  →";
+            NextButton.Content = step == LastStep ? "Выйти из мастера" : "Далее  →";
 
             HideError();
             UpdateStepper();
@@ -337,6 +350,13 @@ namespace TravelCoreClient
 
         private void UpdateNextButton()
         {
+            if (_isCompleting)
+            {
+                BackButton.IsEnabled = false;
+                NextButton.IsEnabled = false;
+                return;
+            }
+
             if (_readOnly)
             {
                 BackButton.IsEnabled = false;
@@ -506,17 +526,13 @@ namespace TravelCoreClient
             try
             {
                 _booking = await BookingWizardService.GetBookingAsync(_booking.Id);
-                DocumentsDetailsText.Text =
-                    $"Бронь №{_booking.Id}\n" +
-                    $"Статус: {_booking.Status}\n" +
-                    $"Сумма: {FormatMoney(_booking.TotalPrice, _booking.Currency)}\n" +
-                    $"Даты поездки: {_booking.DepartureDate:dd.MM.yyyy} — {_booking.ReturnDate:dd.MM.yyyy}\n" +
-                    $"Путешественники: {FormatTravelersByName()}\n\n" +
-                    FormatFlightsByTraveler();
+                if (_allowCompletion && _booking.Status == "confirmed")
+                    await RefreshPaymentStatusAsync(_booking);
+                UpdateDocumentsDetails();
                 DocumentsItemsGrid.ItemsSource = _booking.Items;
-                var confirmed = _booking.Status == "confirmed";
-                DocumentsDownloadsPanel.IsEnabled = confirmed;
-                DocumentsUnavailableText.Visibility = confirmed
+                var documentsAvailable = CanDownloadDocuments(_booking.Status);
+                DocumentsDownloadsPanel.IsEnabled = documentsAvailable;
+                DocumentsUnavailableText.Visibility = documentsAvailable
                     ? Visibility.Collapsed
                     : Visibility.Visible;
 
@@ -543,6 +559,7 @@ namespace TravelCoreClient
                             hasFlights ? "Скачать билеты" : "нет перелётов");
                     })
                     .ToList();
+                UpdateCompletionControls();
             }
             catch (Exception ex)
             {
@@ -550,11 +567,134 @@ namespace TravelCoreClient
             }
         }
 
+        private async Task RefreshPaymentStatusAsync(BookingDto booking)
+        {
+            _paymentSucceeded = false;
+            try
+            {
+                var successfulPayments = (await BookingWizardService
+                    .GetBookingPaymentsAsync(booking.Id))
+                    .Where(payment => payment.Status == "succeeded")
+                    .ToList();
+                _paymentSucceeded = successfulPayments.Count > 0 &&
+                    successfulPayments.All(payment =>
+                        !payment.RequiresManualReview &&
+                        payment.Currency == booking.Currency) &&
+                    successfulPayments.Sum(payment => payment.Amount) >=
+                    booking.TotalPrice;
+            }
+            catch (Exception ex)
+            {
+                ShowError(
+                    $"Не удалось проверить оплату: {ApiErrors.Describe(ex)}");
+            }
+        }
+
+        private void UpdateDocumentsDetails()
+        {
+            if (_booking == null) return;
+            DocumentsDetailsText.Text =
+                $"Бронь №{_booking.Id}\n" +
+                $"Статус: {_booking.Status}\n" +
+                $"Сумма: {FormatMoney(_booking.TotalPrice, _booking.Currency)}\n" +
+                $"Даты поездки: {_booking.DepartureDate:dd.MM.yyyy} — {_booking.ReturnDate:dd.MM.yyyy}\n" +
+                $"Путешественники: {FormatTravelersByName()}\n\n" +
+                FormatFlightsByTraveler();
+        }
+
+        private void UpdateCompletionControls()
+        {
+            var status = _booking?.Status;
+            var confirmed = status == "confirmed";
+            var canComplete = (!_readOnly || _allowCompletion) &&
+                !_isCompleting &&
+                confirmed &&
+                _paymentSucceeded;
+            CompleteBookingButton.IsEnabled = canComplete;
+            CompleteBookingButton.ToolTip = status switch
+            {
+                "confirmed" when !_paymentSucceeded =>
+                    "Для завершения требуется полная оплата.",
+                "confirmed" when _readOnly && !_allowCompletion =>
+                    "Откройте бронь через блок «В работе», чтобы завершить её.",
+                "completed" => "Бронь уже завершена.",
+                "cancelled" => "Бронь отменена.",
+                "expired" => "Бронь истекла.",
+                _ => null
+            };
+            CompletionStatusText.Text = status switch
+            {
+                "confirmed" when !_paymentSucceeded =>
+                    "Для завершения требуется полная оплата.",
+                "confirmed" when _paymentSucceeded =>
+                    "Статус: подтверждено, оплата выполнена.",
+                "confirmed" when _readOnly && !_allowCompletion =>
+                    "Откройте бронь через блок «В работе», чтобы завершить её.",
+                "completed" => "Бронь уже завершена.",
+                "cancelled" => "Бронь отменена.",
+                "expired" => "Бронь истекла.",
+                null => "Статус бронирования пока не загружен.",
+                _ => $"Статус: {status}. Для завершения нужны подтверждение и оплата."
+            };
+        }
+
+        private async void CompleteBooking_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isCompleting ||
+                (_readOnly && !_allowCompletion) ||
+                !_paymentSucceeded ||
+                _booking is not { Status: "confirmed" } booking)
+                return;
+
+            var confirmation = MessageBox.Show(
+                $"Завершить бронирование №{booking.Id}?\n" +
+                "После завершения изменить бронь будет нельзя.",
+                "Завершение бронирования",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+            if (confirmation != MessageBoxResult.Yes) return;
+
+            _isCompleting = true;
+            CompleteBookingProgress.Visibility = Visibility.Visible;
+            DocumentsDownloadsPanel.IsEnabled = false;
+            UpdateCompletionControls();
+            UpdateNextButton();
+            try
+            {
+                _booking = await BookingWizardService.CompleteBookingAsync(booking.Id);
+                UpdateDocumentsDetails();
+                UpdateCompletionControls();
+                MessageBox.Show(
+                    $"Бронирование №{booking.Id} завершено.",
+                    "Бронирование завершено",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                NavigationService?.Navigate(new BookingsPage());
+            }
+            catch (Exception ex)
+            {
+                ShowError(ApiErrors.Describe(ex));
+            }
+            finally
+            {
+                _isCompleting = false;
+                CompleteBookingProgress.Visibility = Visibility.Collapsed;
+                DocumentsDownloadsPanel.IsEnabled =
+                    _booking != null && CanDownloadDocuments(_booking.Status);
+                UpdateCompletionControls();
+                UpdateNextButton();
+            }
+        }
+
+        private static bool CanDownloadDocuments(string status) =>
+            status is "confirmed" or "completed";
+
         private async void DownloadHotelVoucher_Click(object sender, RoutedEventArgs e)
         {
             if (sender is not Button button ||
                 button.Tag is not int itemId ||
-                _booking is not { Status: "confirmed" } booking)
+                _booking is not { } booking ||
+                !CanDownloadDocuments(booking.Status))
                 return;
 
             await SaveDocumentAsync(
@@ -568,7 +708,8 @@ namespace TravelCoreClient
             if (sender is not Button button ||
                 button.Tag is not int travelerId ||
                 button.DataContext is not DocumentTravelerDownload { HasFlights: true } traveler ||
-                _booking is not { Status: "confirmed" } booking)
+                _booking is not { } booking ||
+                !CanDownloadDocuments(booking.Status))
                 return;
 
             await SaveDocumentAsync(
@@ -606,7 +747,9 @@ namespace TravelCoreClient
             }
             finally
             {
-                button.IsEnabled = wasEnabled && _booking?.Status == "confirmed";
+                button.IsEnabled = wasEnabled &&
+                    _booking != null &&
+                    CanDownloadDocuments(_booking.Status);
             }
         }
         // ───────────── Шаг 5: перелёт ─────────────

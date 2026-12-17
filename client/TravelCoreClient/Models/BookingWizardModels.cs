@@ -232,5 +232,7 @@ namespace TravelCoreClient.Models
         [JsonPropertyName("currency")] public string Currency { get; set; } = "";
         [JsonPropertyName("status")] public string Status { get; set; } = "";
         [JsonPropertyName("is_test")] public bool IsTest { get; set; }
+        [JsonPropertyName("requires_manual_review")]
+        public bool RequiresManualReview { get; set; }
     }
 }

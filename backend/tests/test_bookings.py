@@ -2739,6 +2739,105 @@ def create_document_booking(
     return booking.id, traveler.id
 
 
+def add_successful_booking_payment(
+    session: Session, booking_id: int
+) -> None:
+    booking = session.get(Booking, booking_id)
+    assert booking is not None
+    session.add(
+        Payment(
+            booking_id=booking_id,
+            public_id=f"complete-test-{booking_id}",
+            amount=booking.total_price,
+            currency=booking.currency,
+            status="succeeded",
+            is_test=True,
+            requires_manual_review=False,
+            expires_at=(
+                datetime.now(timezone.utc).replace(tzinfo=None)
+                + timedelta(days=1)
+            ),
+        )
+    )
+    session.commit()
+
+
+def test_complete_booking_records_history_is_idempotent_and_role_protected(
+    client: TestClient, session: Session
+) -> None:
+    booking_id, _ = create_document_booking(
+        client, session, "TRV-2", confirmed=True
+    )
+    add_successful_booking_payment(session, booking_id)
+
+    assert client.post(
+        f"/bookings/{booking_id}/complete", headers=headers("viewer")
+    ).status_code == 403
+
+    response = client.post(
+        f"/bookings/{booking_id}/complete", headers=headers()
+    )
+    assert response.status_code == 200
+    assert response.json()["status"] == "completed"
+
+    repeated = client.post(
+        f"/bookings/{booking_id}/complete", headers=headers()
+    )
+    assert repeated.status_code == 409
+    assert "already completed" in repeated.json()["detail"]
+
+    history = (
+        session.query(BookingStatusHistory)
+        .filter_by(booking_id=booking_id, new_status="completed")
+        .all()
+    )
+    assert len(history) == 1
+    assert history[0].old_status == "confirmed"
+    assert history[0].actor_user_id == session.info["actor_user_id"]
+
+
+@pytest.mark.parametrize("terminal_status", ["cancelled", "expired"])
+def test_complete_booking_rejects_terminal_statuses(
+    client: TestClient,
+    session: Session,
+    terminal_status: str,
+) -> None:
+    booking_id, _ = create_document_booking(
+        client, session, "TRV-2", confirmed=False
+    )
+    booking = session.get(Booking, booking_id)
+    assert booking is not None
+    booking.status = terminal_status
+    session.commit()
+
+    response = client.post(
+        f"/bookings/{booking_id}/complete", headers=headers()
+    )
+    assert response.status_code == 409
+    assert terminal_status in response.json()["detail"]
+    assert (
+        session.query(BookingStatusHistory)
+        .filter_by(booking_id=booking_id, new_status="completed")
+        .count()
+        == 0
+    )
+
+
+def test_complete_booking_requires_full_payment(
+    client: TestClient, session: Session
+) -> None:
+    booking_id, _ = create_document_booking(
+        client, session, "TRV-2", confirmed=True
+    )
+
+    response = client.post(
+        f"/bookings/{booking_id}/complete", headers=headers()
+    )
+    assert response.status_code == 409
+    assert "successful payment" in response.json()["detail"]
+    assert session.get(Booking, booking_id).status == "confirmed"
+
+
 def add_document_hotel(
     client: TestClient,
     session: Session,
@@ -2882,3 +2981,12 @@ def test_traveler_ticket_pdf_has_one_page_per_flight(
         f"/bookings/{booking_id}/documents/hotel-vouchers/{flight_item_id}",
         headers=headers(),
     ).status_code == 404
+
+    booking = session.get(Booking, booking_id)
+    assert booking is not None
+    booking.status = "completed"
+    session.commit()
+    assert client.get(
+        f"/bookings/{booking_id}/documents/tickets/{traveler_id_value}",
+        headers=headers(),
+    ).status_code == 200

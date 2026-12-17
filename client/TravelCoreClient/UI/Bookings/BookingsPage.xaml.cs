@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using TravelCoreClient.Models;
 using TravelCoreClient.Services;
 
@@ -20,12 +21,10 @@ namespace TravelCoreClient
         public string Status => Booking.Status;
         public string CurrentStep => Booking.CurrentStep;
         public bool IsCompleted =>
-            Status is "completed" or "cancelled" ||
-            (Status == "confirmed" && CurrentStep == "documents");
-        public bool CanEdit => Status == "draft";
+            Status is "completed" or "cancelled" or "expired";
+        public bool CanOpenWorkflow => BookingWorkflowNavigation.CanOpen(Booking);
         public bool CanViewResult =>
-            Status == "cancelled" ||
-            (Status == "confirmed" && CurrentStep == "documents");
+            Status is "cancelled" or "completed" or "expired";
         public bool CanCancel =>
             Status is "draft" or "visa_pending" or "awaiting_payment" or "confirmed";
     }
@@ -137,6 +136,38 @@ namespace TravelCoreClient
                 ApplyFilter();
         }
 
+        private void DataGrid_PreviewMouseWheel(
+            object sender,
+            System.Windows.Input.MouseWheelEventArgs e)
+        {
+            if (sender is not DataGrid grid) return;
+
+            var gridScrollViewer = FindVisualChild<ScrollViewer>(grid);
+            var canScrollGrid = gridScrollViewer != null &&
+                gridScrollViewer.ScrollableHeight > 0 &&
+                (e.Delta > 0
+                    ? gridScrollViewer.VerticalOffset > 0
+                    : gridScrollViewer.VerticalOffset < gridScrollViewer.ScrollableHeight);
+            if (canScrollGrid) return;
+
+            BookingsScrollViewer.ScrollToVerticalOffset(
+                BookingsScrollViewer.VerticalOffset - e.Delta);
+            e.Handled = true;
+        }
+
+        private static T? FindVisualChild<T>(DependencyObject parent)
+            where T : DependencyObject
+        {
+            for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, index);
+                if (child is T match) return match;
+                var descendant = FindVisualChild<T>(child);
+                if (descendant != null) return descendant;
+            }
+            return null;
+        }
+
         private void Add_Click(object sender, RoutedEventArgs e) =>
             NavigationService?.Navigate(new AddBookingPage());
 
@@ -165,7 +196,7 @@ namespace TravelCoreClient
         {
             var inProgress = InProgressGrid.SelectedItem as BookingRow;
             var completed = CompletedGrid.SelectedItem as BookingRow;
-            InProgressEditButton.IsEnabled = inProgress?.CanEdit == true;
+            InProgressEditButton.IsEnabled = inProgress?.CanOpenWorkflow == true;
             InProgressRefreshButton.IsEnabled = inProgress != null;
             CompletedViewButton.IsEnabled = completed?.CanViewResult == true;
             CompletedCancelButton.IsEnabled = completed?.CanCancel == true;
@@ -201,20 +232,21 @@ namespace TravelCoreClient
 
         private async Task OpenForEditAsync()
         {
-            if (InProgressGrid.SelectedItem is not BookingRow row || !row.CanEdit)
+            if (InProgressGrid.SelectedItem is not BookingRow row ||
+                !row.CanOpenWorkflow)
                 return;
 
             try
             {
                 var booking = await BookingWizardService.GetBookingAsync(row.Id);
-                if (booking.Status != "draft")
+                if (!BookingWorkflowNavigation.CanOpen(booking))
                 {
-                    ShowError("Изменять можно только бронирования в статусе draft.");
+                    ShowError(BookingWorkflowNavigation.GetUnavailableReason(booking));
                     ReplaceRow(booking);
                     return;
                 }
 
-                NavigationService?.Navigate(new AddBookingPage(booking));
+                BookingWorkflowNavigation.Open(NavigationService, booking);
             }
             catch (Exception ex)
             {
@@ -236,10 +268,11 @@ namespace TravelCoreClient
             try
             {
                 var booking = await BookingWizardService.GetBookingAsync(row.Id);
-                if (booking.Status != "cancelled" &&
-                    (booking.Status != "confirmed" || booking.CurrentStep != "documents"))
+                if (booking.Status is not ("cancelled" or "completed" or "expired"))
                 {
-                    ShowError("Результат доступен только для подтверждённой брони на шаге «Документы».");
+                    ShowError(
+                        "Результат доступен только для завершённой, отменённой " +
+                        "или истёкшей брони.");
                     ReplaceRow(booking);
                     return;
                 }

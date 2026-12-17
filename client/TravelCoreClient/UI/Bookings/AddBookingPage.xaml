@@ -866,6 +866,30 @@
                                             </ItemsControl>
                                         </StackPanel>
                                     </StackPanel>
+                                    <StackPanel Margin="0,20,0,0">
+                                        <TextBlock x:Name="CompletionStatusText"
+                                                   Foreground="{StaticResource MutedBrush}"
+                                                   TextWrapping="Wrap"/>
+                                        <Grid Margin="0,10,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Button x:Name="CompleteBookingButton"
+                                                    Content="Завершить бронирование"
+                                                    Style="{StaticResource PrimaryButton}"
+                                                    IsEnabled="False"
+                                                    Click="CompleteBooking_Click"/>
+                                            <ProgressBar x:Name="CompleteBookingProgress"
+                                                         Grid.Column="1"
+                                                         Width="110"
+                                                         Height="6"
+                                                         Margin="14,0,0,0"
+                                                         IsIndeterminate="True"
+                                                         VerticalAlignment="Center"
+                                                         Visibility="Collapsed"/>
+                                        </Grid>
+                                    </StackPanel>
                                 </StackPanel>
                             </StackPanel>
 
