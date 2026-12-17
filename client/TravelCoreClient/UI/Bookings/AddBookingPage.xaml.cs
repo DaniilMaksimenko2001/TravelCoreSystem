@@ -454,7 +454,7 @@ namespace TravelCoreClient
                 .Sum(item => item.LineTotal) ?? 0m;
 
         private static string FormatMoney(decimal amount, string currency) =>
-            $"{amount.ToString("N2", CultureInfo.GetCultureInfo("ru-RU"))} {currency}";
+            MoneyFormatter.Format(amount, currency);
 
         private async Task LoadConfirmationAsync()
         {
@@ -477,7 +477,7 @@ namespace TravelCoreClient
                     : $"Статус бронирования: {_booking.Status}";
                 ConfirmationDetailsText.Text =
                     $"Бронь №{_booking.Id}\n" +
-                    $"Итого: {_booking.TotalPrice:N2} {_booking.Currency}\n" +
+                    $"Итого: {FormatMoney(_booking.TotalPrice, _booking.Currency)}\n" +
                     $"Даты: {_booking.DepartureDate:dd.MM.yyyy} — {_booking.ReturnDate:dd.MM.yyyy}\n\n" +
                     FormatFlightsByTraveler();
                 ConfirmationTravelersText.Text = FormatTravelersByName();
@@ -509,7 +509,7 @@ namespace TravelCoreClient
                 DocumentsDetailsText.Text =
                     $"Бронь №{_booking.Id}\n" +
                     $"Статус: {_booking.Status}\n" +
-                    $"Сумма: {_booking.TotalPrice:N2} {_booking.Currency}\n" +
+                    $"Сумма: {FormatMoney(_booking.TotalPrice, _booking.Currency)}\n" +
                     $"Даты поездки: {_booking.DepartureDate:dd.MM.yyyy} — {_booking.ReturnDate:dd.MM.yyyy}\n" +
                     $"Путешественники: {FormatTravelersByName()}\n\n" +
                     FormatFlightsByTraveler();
@@ -668,7 +668,7 @@ namespace TravelCoreClient
                     _booking!.Id, request);
                 FlightStatusText.Text =
                     $"Перелёт добавлен вручную. Итого по брони: " +
-                    $"{_booking.TotalPrice:N2} {_booking.Currency}.";
+                    $"{FormatMoney(_booking.TotalPrice, _booking.Currency)}.";
                 ClearManualFlightForm();
                 RefreshBookingFlights();
             }
@@ -787,8 +787,8 @@ namespace TravelCoreClient
             var itinerary = item.FlightSnapshot?.Itineraries.FirstOrDefault();
             var route = $"{itinerary?.Origin ?? "?"} → {itinerary?.Destination ?? "?"}";
             return $"• {route}, {FormatFlightTime(itinerary?.DepartureAt)} – " +
-                $"{FormatFlightTime(itinerary?.ArrivalAt)}, {item.LineTotal:N2} " +
-                $"{item.Currency} (вручную)";
+                $"{FormatFlightTime(itinerary?.ArrivalAt)}, " +
+                $"{FormatMoney(item.LineTotal, item.Currency)} (вручную)";
         }
 
         private static string FormatFlightTime(DateTimeOffset? time) =>

@@ -3,6 +3,23 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       Title="Информация о клиенте"
       Loaded="Page_Loaded">
+    <Page.Resources>
+        <Style x:Key="ClientFieldLabelStyle" TargetType="TextBlock"
+               BasedOn="{StaticResource FieldLabel}">
+            <Setter Property="FontSize" Value="21"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <Style x:Key="ClientFieldValueStyle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource NavyBrush}"/>
+            <Setter Property="FontSize" Value="36"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="MaxHeight" Value="92"/>
+            <Setter Property="ToolTip"
+                    Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+        </Style>
+    </Page.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="36">
             <Grid Margin="0,0,0,24">
@@ -25,32 +42,32 @@
                                Margin="0,0,0,18"/>
                     <UniformGrid Columns="2">
                         <StackPanel Margin="0,0,18,14">
-                            <TextBlock Text="ID клиента" Style="{StaticResource FieldLabel}"/>
-                            <TextBlock Text="{Binding ClientIdText}" Foreground="{StaticResource NavyBrush}"/>
+                            <TextBlock Text="ID клиента" Style="{StaticResource ClientFieldLabelStyle}"/>
+                            <TextBlock Text="{Binding ClientIdText}" Style="{StaticResource ClientFieldValueStyle}"/>
                         </StackPanel>
                         <StackPanel Margin="0,0,0,14">
-                            <TextBlock Text="Фамилия" Style="{StaticResource FieldLabel}"/>
-                            <TextBlock Text="{Binding Surname}" Foreground="{StaticResource NavyBrush}"/>
+                            <TextBlock Text="Фамилия" Style="{StaticResource ClientFieldLabelStyle}"/>
+                            <TextBlock Text="{Binding Surname}" Style="{StaticResource ClientFieldValueStyle}"/>
                         </StackPanel>
                         <StackPanel Margin="0,0,18,14">
-                            <TextBlock Text="Имя" Style="{StaticResource FieldLabel}"/>
-                            <TextBlock Text="{Binding Name}" Foreground="{StaticResource NavyBrush}"/>
+                            <TextBlock Text="Имя" Style="{StaticResource ClientFieldLabelStyle}"/>
+                            <TextBlock Text="{Binding Name}" Style="{StaticResource ClientFieldValueStyle}"/>
                         </StackPanel>
                         <StackPanel Margin="0,0,0,14">
-                            <TextBlock Text="Email" Style="{StaticResource FieldLabel}"/>
-                            <TextBlock Text="{Binding Email}" Foreground="{StaticResource NavyBrush}"/>
+                            <TextBlock Text="Email" Style="{StaticResource ClientFieldLabelStyle}"/>
+                            <TextBlock Text="{Binding Email}" Style="{StaticResource ClientFieldValueStyle}"/>
                         </StackPanel>
                         <StackPanel Margin="0,0,18,14">
-                            <TextBlock Text="Телефон" Style="{StaticResource FieldLabel}"/>
-                            <TextBlock Text="{Binding Phone}" Foreground="{StaticResource NavyBrush}"/>
+                            <TextBlock Text="Телефон" Style="{StaticResource ClientFieldLabelStyle}"/>
+                            <TextBlock Text="{Binding Phone}" Style="{StaticResource ClientFieldValueStyle}"/>
                         </StackPanel>
                         <StackPanel Margin="0,0,0,14">
-                            <TextBlock Text="Паспорт" Style="{StaticResource FieldLabel}"/>
-                            <TextBlock Text="{Binding Passport}" Foreground="{StaticResource NavyBrush}"/>
+                            <TextBlock Text="Паспорт" Style="{StaticResource ClientFieldLabelStyle}"/>
+                            <TextBlock Text="{Binding Passport}" Style="{StaticResource ClientFieldValueStyle}"/>
                         </StackPanel>
                         <StackPanel Margin="0,0,18,0">
-                            <TextBlock Text="Дата регистрации" Style="{StaticResource FieldLabel}"/>
-                            <TextBlock Text="{Binding CreatedAt}" Foreground="{StaticResource NavyBrush}"/>
+                            <TextBlock Text="Дата регистрации" Style="{StaticResource ClientFieldLabelStyle}"/>
+                            <TextBlock Text="{Binding CreatedAt}" Style="{StaticResource ClientFieldValueStyle}"/>
                         </StackPanel>
                     </UniformGrid>
                 </StackPanel>

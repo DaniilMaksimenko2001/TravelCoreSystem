@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using TravelCoreClient.Services;
 
 namespace TravelCoreClient.Models
 {
@@ -30,7 +31,8 @@ namespace TravelCoreClient.Models
 
         [JsonIgnore]
         public string DisplayName =>
-            $"{Name}, {City} · {Stars}★ · {PricePerNight:0.00} RUB/ночь";
+            $"{Name}, {City} · {Stars}★ · " +
+            $"{MoneyFormatter.FormatRoubles(PricePerNight)}/ночь";
     }
 
     public sealed class BookingHotelChoice

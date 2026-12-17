@@ -41,6 +41,8 @@
                                   Click="OpenPaymentsPage"/>
                     <ToggleButton x:Name="CountriesButton" Content="Страны" Style="{StaticResource NavButton}"
                                   Click="OpenCountriesPage"/>
+                    <ToggleButton x:Name="HotelsButton" Content="Отели" Style="{StaticResource NavButton}"
+                                  Click="OpenHotelsPage"/>
                     <ToggleButton x:Name="ReportsButton" Content="Отчёты" Style="{StaticResource NavButton}"
                                   Click="OpenReportsPage"/>
                     <ToggleButton x:Name="UsersButton" Content="Пользователи" Style="{StaticResource NavButton}"

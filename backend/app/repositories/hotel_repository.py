@@ -13,6 +13,7 @@ class HotelRepository(BaseRepository[Hotel]):
         self,
         *,
         country_id: int | None = None,
+        search: str | None = None,
         city: str | None = None,
         is_active: bool | None = None,
         skip: int = 0,
@@ -23,6 +24,8 @@ class HotelRepository(BaseRepository[Hotel]):
         filters = []
         if country_id is not None:
             filters.append(Hotel.country_id == country_id)
+        if search:
+            filters.append(Hotel.name.ilike(f"%{search}%"))
         if city:
             filters.append(Hotel.city.ilike(f"%{city}%"))
         if is_active is not None:

@@ -14,11 +14,14 @@
 	<ItemGroup>
 		<ApplicationDefinition Include="App.xaml" />
 		<PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
+		<PackageReference Include="OxyPlot.Wpf" Version="2.2.1" />
 		<Page Include="UI\MainWindow.xaml" />
 		<Page Include="UI\Login\LoginPage.xaml" />
 		<Page Include="UI\Main\MainPage.xaml" />
 		<Page Include="UI\Сlients\ClientsPage.xaml" />
 		<Page Include="UI\Countries\CountriesPage.xaml" />
+		<Page Include="UI\Countries\CountryDetailsPage.xaml" />
+		<Page Include="UI\Hotels\HotelsPage.xaml" />
 		<Page Include="UI\NavigationMenu.xaml" />
 		<Page Include="UI\TravelCoreTheme.xaml" />
 		<Page Include="UI\UnavailableSectionPage.xaml" />

@@ -21,7 +21,7 @@ from app.db.tables import Base, register_models
 from app.models.booking_model import Booking
 from app.models.client_model import Client
 from app.models.country_model import Country
-from app.models.payment_model import Payment
+from app.models.payment_model import BookingCancellation, Payment, PaymentRefund
 from app.models.tour_model import Tour
 from app.models.user_model import User, UserRole
 
@@ -334,3 +334,113 @@ def test_booking_report_applies_creation_date_range_and_returns_country_totals(
         "/reports/bookings?date_from=2025-02-01&date_to=2025-01-01",
         headers=headers(),
     ).status_code == 422
+
+
+def test_monthly_report_groups_statuses_and_includes_empty_months(
+    client: TestClient,
+) -> None:
+    response = client.get(
+        "/reports/bookings-by-month?date_from=2025-01-01&date_to=2025-03-31",
+        headers=headers(),
+    )
+
+    assert response.status_code == 200
+    months = response.json()
+    assert [month["month"] for month in months] == [
+        "2025-01",
+        "2025-02",
+        "2025-03",
+    ]
+    assert months[0]["total_bookings"] == 1
+    assert months[0]["total_price"] == "300.00"
+    assert months[0]["in_progress_count"] == 1
+    assert months[0]["in_progress_percent"] == "100.00"
+    assert months[1]["cancelled_count"] == 1
+    assert months[1]["cancelled_total"] == "150.00"
+    assert months[2]["total_bookings"] == 0
+    assert months[2]["total_price"] == "0.00"
+
+
+def test_revenue_report_uses_successful_payments_less_recorded_refunds(
+    client: TestClient, session: Session
+) -> None:
+    booking = session.query(Booking).filter_by(status="cancelled").one()
+    payment = session.query(Payment).filter_by(booking_id=booking.id).one()
+    payment.status = "succeeded"
+    cancellation = BookingCancellation(
+        booking_id=booking.id,
+        original_status="confirmed",
+        created_at=datetime(2025, 1, 12),
+    )
+    session.add(cancellation)
+    session.flush()
+    session.add(
+        PaymentRefund(
+            payment_id=payment.id,
+            booking_id=booking.id,
+            cancellation_id=cancellation.id,
+            idempotency_key="report-refund",
+            amount=Decimal("50.25"),
+            currency="RUB",
+            status="recorded",
+            created_at=datetime(2025, 1, 13),
+            completed_at=datetime(2025, 1, 13),
+        )
+    )
+    session.commit()
+
+    response = client.get(
+        "/reports/revenue-by-country?date_from=2025-02-01&date_to=2025-02-28",
+        headers=headers("admin"),
+    )
+
+    assert response.status_code == 200
+    report = response.json()
+    assert report["total_revenue"] == "99.75"
+    assert report["items"][0]["bookings_count"] == 1
+    assert report["items"][0]["revenue"] == "99.75"
+    assert report["items"][0]["revenue_percent"] == "100.00"
+
+
+def test_booking_status_report_returns_totals_and_checks_access(
+    client: TestClient,
+) -> None:
+    response = client.get(
+        "/reports/booking-status-share?date_from=2025-01-01&date_to=2025-02-28",
+        headers=headers("manager"),
+    )
+
+    assert response.status_code == 200
+    report = response.json()
+    assert report["total_bookings"] == 2
+    assert report["total_price"] == "450.00"
+    assert report["average_check"] == "225.00"
+    assert report["cancelled_count"] == 1
+    assert report["net_revenue"] == "300.00"
+    assert sum(status["booking_count"] for status in report["statuses"]) == 2
+    assert sum(
+        Decimal(status["percentage"]) for status in report["statuses"]
+    ) == Decimal("100.00")
+    assert client.get("/reports/booking-status-share").status_code == 401
+    assert client.get(
+        "/reports/booking-status-share", headers=headers("viewer")
+    ).status_code == 403
+
+
+def test_reports_return_zero_totals_for_empty_period(client: TestClient) -> None:
+    query = "date_from=2025-03-01&date_to=2025-03-31"
+
+    monthly = client.get(f"/reports/bookings-by-month?{query}", headers=headers())
+    revenue = client.get(f"/reports/revenue-by-country?{query}", headers=headers())
+    statuses = client.get(
+        f"/reports/booking-status-share?{query}", headers=headers()
+    )
+
+    assert monthly.status_code == revenue.status_code == statuses.status_code == 200
+    assert monthly.json()[0]["total_bookings"] == 0
+    assert revenue.json()["items"] == []
+    assert revenue.json()["total_revenue"] == "0.00"
+    assert statuses.json()["total_bookings"] == 0
+    assert statuses.json()["total_price"] == "0.00"
+    assert statuses.json()["average_check"] == "0.00"
+    assert all(status["booking_count"] == 0 for status in statuses.json()["statuses"])

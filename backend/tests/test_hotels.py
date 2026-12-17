@@ -165,3 +165,72 @@ def test_hotels_validate_duplicates_countries_stars_prices_and_auth(
     assert client.put(
         "/hotels/1", headers=headers("viewer"), json={"stars": 3}
     ).status_code == 401
+
+
+def test_hotels_filter_by_country(client: TestClient, session: Session) -> None:
+    canada_payload = hotel_payload(session, name="Maple Inn", country_code="CA")
+    japan_payload = hotel_payload(session, name="Sakura Hotel", country_code="JP")
+    client.post("/hotels", headers=headers(), json=canada_payload)
+    client.post("/hotels", headers=headers(), json=japan_payload)
+
+    response = client.get(
+        f"/hotels?country_id={canada_payload['country_id']}", headers=headers()
+    )
+
+    assert response.status_code == 200
+    assert [hotel["name"] for hotel in response.json()["items"]] == ["Maple Inn"]
+
+
+def test_hotels_search_name_case_insensitively(
+    client: TestClient, session: Session
+) -> None:
+    client.post(
+        "/hotels",
+        headers=headers(),
+        json=hotel_payload(session, name="Northern Lights"),
+    )
+    client.post(
+        "/hotels",
+        headers=headers(),
+        json=hotel_payload(session, name="Southern Bay"),
+    )
+
+    response = client.get("/hotels?search=nOrTh", headers=headers())
+
+    assert response.status_code == 200
+    assert [hotel["name"] for hotel in response.json()["items"]] == ["Northern Lights"]
+
+
+def test_hotels_combine_country_and_name_search(
+    client: TestClient, session: Session
+) -> None:
+    canada_payload = hotel_payload(session, name="Ocean View", country_code="CA")
+    japan_payload = hotel_payload(session, name="Ocean View", country_code="JP")
+    client.post("/hotels", headers=headers(), json=canada_payload)
+    client.post("/hotels", headers=headers(), json=japan_payload)
+
+    response = client.get(
+        f"/hotels?country_id={canada_payload['country_id']}&search=ocean",
+        headers=headers(),
+    )
+
+    assert response.status_code == 200
+    assert [hotel["country_id"] for hotel in response.json()["items"]] == [
+        canada_payload["country_id"]
+    ]
+
+
+def test_hotels_search_returns_empty_result(
+    client: TestClient, session: Session
+) -> None:
+    client.post(
+        "/hotels",
+        headers=headers(),
+        json=hotel_payload(session, name="Maple Inn"),
+    )
+
+    response = client.get("/hotels?search=missing", headers=headers())
+
+    assert response.status_code == 200
+    assert response.json()["items"] == []
+    assert response.json()["total"] == 0

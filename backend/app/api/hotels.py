@@ -16,12 +16,14 @@ async def list_hotels(
     page: int = Query(default=1, ge=1),
     size: int = Query(default=20, ge=1, le=100),
     country_id: int | None = Query(default=None, gt=0),
+    search: str | None = None,
     city: str | None = None,
     is_active: bool | None = None,
     session: Session = Depends(get_db),
 ) -> HotelPage:
     hotels, total = await HotelService(session).list(
         country_id=country_id,
+        search=search,
         city=city,
         is_active=is_active,
         skip=(page - 1) * size,

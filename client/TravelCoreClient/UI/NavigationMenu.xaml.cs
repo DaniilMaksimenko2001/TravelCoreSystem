@@ -19,6 +19,8 @@ namespace TravelCoreClient
             UserRoleText.Text = Session.RoleDisplayName;
             CountriesButton.Visibility = Session.IsInRole("admin")
                 ? Visibility.Visible : Visibility.Collapsed;
+            HotelsButton.Visibility = Session.IsInRole("admin", "manager")
+                ? Visibility.Visible : Visibility.Collapsed;
             PaymentsButton.Visibility = Session.IsInRole("admin", "manager")
                 ? Visibility.Visible : Visibility.Collapsed;
             ReportsButton.Visibility = Session.IsInRole("admin", "manager")
@@ -35,6 +37,9 @@ namespace TravelCoreClient
 
         private void OpenCountriesPage(object sender, RoutedEventArgs e) =>
             Navigate(CountriesButton, new CountriesPage());
+
+        private void OpenHotelsPage(object sender, RoutedEventArgs e) =>
+            Navigate(HotelsButton, new HotelsPage());
 
         private void OpenToursPage(object sender, RoutedEventArgs e) =>
             Navigate(ToursButton, new ToursPage());
@@ -58,7 +63,7 @@ namespace TravelCoreClient
             foreach (var button in new[]
                      {
                          DashboardButton, ToursButton, ClientsButton, BookingsButton,
-                         PaymentsButton, CountriesButton, ReportsButton, UsersButton
+                         PaymentsButton, CountriesButton, HotelsButton, ReportsButton, UsersButton
                      })
             {
                 button.IsChecked = button == activeButton;

@@ -18,6 +18,7 @@ class HotelService:
         self,
         *,
         country_id: int | None = None,
+        search: str | None = None,
         city: str | None = None,
         is_active: bool | None = None,
         skip: int = 0,
@@ -26,6 +27,7 @@ class HotelService:
         return await run_in_threadpool(
             self.repository.search,
             country_id=country_id,
+            search=search,
             city=city,
             is_active=is_active,
             skip=skip,
