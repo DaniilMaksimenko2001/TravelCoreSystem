@@ -9,6 +9,7 @@ import pytest
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from fastapi.testclient import TestClient
+from reportlab.platypus import Paragraph, Table
 from sqlalchemy import create_engine
 from sqlalchemy.dialects import mssql
 from sqlalchemy.orm import Session, sessionmaker
@@ -38,6 +39,7 @@ from app.models.payment_model import (
 )
 from app.schemas.flight_schema import ManualFlightCreate
 from app.services.booking_service import BookingService
+from app.services.document_service import DocumentService
 from app.repositories.booking_repository import BookingRepository
 from app.repositories.tour_repository import TourRepository
 from app.schemas.visa_schema import (
@@ -2990,3 +2992,68 @@ def test_traveler_ticket_pdf_has_one_page_per_flight(
         f"/bookings/{booking_id}/documents/tickets/{traveler_id_value}",
         headers=headers(),
     ).status_code == 200
+
+
+def test_booking_documents_render_booking_number_and_traveler_name(
+    client: TestClient,
+    session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    guest = session.query(Client).filter_by(passport="TRV-2").one()
+    guest.name = "Андрей"
+    guest.surname = "Фёдоров"
+    session.commit()
+    booking_id, traveler_id_value = create_document_booking(
+        client, session, "TRV-2", confirmed=False
+    )
+    hotel_item_id = add_document_hotel(
+        client, session, booking_id, "Отель Северный"
+    )
+    flight_response = client.post(
+        f"/bookings/{booking_id}/flights/manual",
+        headers=headers(),
+        json=manual_flight_payload(session, booking_id),
+    )
+    assert flight_response.status_code == 200
+    booking = session.get(Booking, booking_id)
+    assert booking is not None
+    booking.status = "confirmed"
+    session.commit()
+
+    rendered_text: list[str] = []
+    original_build_pdf = DocumentService._build_pdf
+
+    def collect_text(value: object) -> None:
+        if isinstance(value, Paragraph):
+            rendered_text.append(value.getPlainText())
+        elif isinstance(value, Table):
+            for row in value._cellvalues:
+                for cell in row:
+                    collect_text(cell)
+        elif isinstance(value, (list, tuple)):
+            for child in value:
+                collect_text(child)
+
+    def capture_and_render(story: list[object]) -> bytes:
+        for flowable in story:
+            collect_text(flowable)
+        return original_build_pdf(story)
+
+    monkeypatch.setattr(
+        DocumentService, "_build_pdf", staticmethod(capture_and_render)
+    )
+    voucher = client.get(
+        f"/bookings/{booking_id}/documents/hotel-vouchers/{hotel_item_id}",
+        headers=headers(),
+    )
+    ticket = client.get(
+        f"/bookings/{booking_id}/documents/tickets/{traveler_id_value}",
+        headers=headers(),
+    )
+
+    assert voucher.status_code == ticket.status_code == 200
+    assert len(voucher.content) > 1000 and voucher.content.startswith(b"%PDF")
+    assert len(ticket.content) > 1000 and ticket.content.startswith(b"%PDF")
+    assert any(f"Бронь №{booking_id}" in text for text in rendered_text)
+    assert any("Фёдоров Андрей" in text for text in rendered_text)
+    assert any("FEDOROV/ANDREI" in text for text in rendered_text)
