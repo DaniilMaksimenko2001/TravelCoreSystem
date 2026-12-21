@@ -21,7 +21,7 @@ namespace TravelCoreClient.Services
             if (response.StatusCode == HttpStatusCode.Unauthorized
                 && request.RequestUri?.AbsolutePath.EndsWith("/auth/login") != true)
             {
-                Session.Clear();   // MainWindow вернёт на LoginPage
+                Session.Clear();   
             }
             return response;
         }

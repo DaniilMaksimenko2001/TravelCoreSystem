@@ -22,8 +22,6 @@ namespace TravelCoreClient
 
             var vm = new LoginViewModel();
             DataContext = vm;
-
-            // PasswordBox нельзя забиндить, поэтому передаём пароль вручную
             PasswordBox.PasswordChanged += (_, _) => vm.Password = PasswordBox.Password;
         }
     }
