@@ -21,6 +21,7 @@ pip list
 $env:PYTHONPATH="."
 python .\app\utils\create_database.py
 uvicorn app.main:app --reload
+Ctrl + C
 python .\app\utils\add_user.py
 
 # Секретный ключ JWT (задаётся один раз)
