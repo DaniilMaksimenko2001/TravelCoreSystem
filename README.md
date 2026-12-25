@@ -12,7 +12,7 @@ powershell -ExecutionPolicy Bypass -File .\run.ps1
 fastapi dev --entrypoint app.main:app
 ```
 
-### Команды ручной установки
+### Команды для ручной установки
 ```powershell
 git clone https://github.com/DaniilMaksimenko2001/TravelCoreSystem.git
 cd TravelCoreSystem\backend
