@@ -2,6 +2,11 @@
 ## Сервер
 Перед запуском нужно создать базу данных `TravelCore` в MS SQL Server.
 
+Скрипт быстрого запуска сервера:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\run.ps1
+```
+
 ### Первый запуск
 ```powershell
 git clone https://github.com/DaniilMaksimenko2001/TravelCoreSystem.git
