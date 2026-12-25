@@ -8,8 +8,7 @@ git clone https://github.com/DaniilMaksimenko2001/TravelCoreSystem.git
 cd .\TravelCoreSystem\
 powershell -ExecutionPolicy Bypass -File .\run.ps1
 ```
-Пользователь: admin
-Пароль: admin
+Пользователь: admin:admin
 
 ```powershell
 fastapi dev --entrypoint app.main:app
