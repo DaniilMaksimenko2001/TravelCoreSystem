@@ -4,7 +4,7 @@
 
 ### Первый запуск
 ```powershell
-git clone <URL репозитория>
+git clone https://github.com/DaniilMaksimenko2001/TravelCoreSystem.git
 cd TravelCoreSystem\backend
 
 # Виртуальное окружение
@@ -20,6 +20,7 @@ pip list
 # База данных и пользователь
 $env:PYTHONPATH="."
 python .\app\utils\create_database.py
+uvicorn app.main:app --reload
 python .\app\utils\add_user.py
 
 # Секретный ключ JWT (задаётся один раз)
