@@ -12,7 +12,8 @@ try {
     $FirstRun = -not (Test-Path $Marker)
 
     if (-not (Test-Path ".venv\Scripts\Activate.ps1")) {
-        Invoke-Python -m venv .venv
+        py -m venv .venv
+        if ($LASTEXITCODE -ne 0) { throw "Не удалось создать .venv" }
     }
     & ".\.venv\Scripts\Activate.ps1"
     $env:PYTHONPATH = "."
