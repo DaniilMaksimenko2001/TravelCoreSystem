@@ -9,7 +9,7 @@ powershell -ExecutionPolicy Bypass -File .\run.ps1
 
 | Роль         | Логин   | Пароль  |
 |--------------|---------|---------|
-| Пользователь | `admin` | `admin` |
+| Админ        | `admin` | `admin` |
 
 ```powershell
 fastapi dev --entrypoint app.main:app
