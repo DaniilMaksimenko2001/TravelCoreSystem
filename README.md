@@ -4,6 +4,8 @@
 
 Скрипт быстрого запуска сервера:
 ```powershell
+git clone https://github.com/DaniilMaksimenko2001/TravelCoreSystem.git
+cd .\TravelCoreSystem\
 powershell -ExecutionPolicy Bypass -File .\run.ps1
 ```
 
