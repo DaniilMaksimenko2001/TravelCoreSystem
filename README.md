@@ -2,12 +2,14 @@
 ## Сервер
 Перед запуском нужно создать базу данных `TravelCore` в MS SQL Server.
 
-Скрипт быстрого запуска сервера:
+## Скрипт установки сервера:
 ```powershell
 git clone https://github.com/DaniilMaksimenko2001/TravelCoreSystem.git
 cd .\TravelCoreSystem\
 powershell -ExecutionPolicy Bypass -File .\run.ps1
 ```
+Пользователь: admin
+Пароль: admin
 
 ### Первый запуск
 ```powershell
@@ -40,11 +42,6 @@ fastapi dev --entrypoint app.main:app
 ```
 
 Сервер: http://127.0.0.1:8000, документация API: http://127.0.0.1:8000/docs
-
-### Быстрый запуск
-```powershell
-.\run.ps1
-```
 
 ## Клиент
 В отдельном терминале:
