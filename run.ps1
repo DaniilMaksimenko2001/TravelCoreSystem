@@ -1,25 +1,42 @@
-
 $ErrorActionPreference = "Stop"
 
-# Путь к backend относительно расположения скрипта
-$BackendPath = Join-Path $PSScriptRoot "backend"
-
-# Перейти в backend
-Set-Location $BackendPath
-
-# Разрешить выполнение скриптов
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
-
-# Проверить наличие виртуального окружения
-$ActivateScript = Join-Path $BackendPath "venv\Scripts\Activate.ps1"
-
-if (-not (Test-Path $ActivateScript)) {
-    Write-Error "Виртуальное окружение venv не найдено!"
-    exit 1
+# Останавливает скрипт, если python завершился с ошибкой
+function Invoke-Python {
+    python @args
+    if ($LASTEXITCODE -ne 0) { throw "Ошибка: python $args" }
 }
 
-# Активировать venv
-& $ActivateScript
+Push-Location (Join-Path $PSScriptRoot "backend")
+try {
+    $Marker = ".venv\.setup_done"
+    $FirstRun = -not (Test-Path $Marker)
 
-# Запустить FastAPI
-fastapi dev --entrypoint app.main:app
+    if (-not (Test-Path ".venv\Scripts\Activate.ps1")) {
+        Invoke-Python -m venv .venv
+    }
+    & ".\.venv\Scripts\Activate.ps1"
+    $env:PYTHONPATH = "."
+
+    # Секретный ключ JWT (создаётся только один раз)
+    $Key = [Environment]::GetEnvironmentVariable("TRAVELCORE_JWT_SECRET_KEY", "User")
+    if (-not $Key) {
+        $Key = python -c "import secrets; print(secrets.token_hex(32))"
+        [Environment]::SetEnvironmentVariable("TRAVELCORE_JWT_SECRET_KEY", $Key, "User")
+    }
+    $env:TRAVELCORE_JWT_SECRET_KEY = $Key
+
+    if ($FirstRun) {
+        Write-Host "Первый запуск: настройка..." -ForegroundColor Cyan
+        Invoke-Python -m pip install --upgrade pip
+        Invoke-Python -m pip install -r requirements.txt
+        Invoke-Python .\app\utils\create_database.py
+        Invoke-Python -c "from fastapi.testclient import TestClient; from app.main import app; c = TestClient(app); c.__enter__(); c.__exit__(None, None, None)"
+        Invoke-Python .\app\utils\add_user.py
+        New-Item -ItemType File -Path $Marker | Out-Null
+    }
+
+    fastapi dev --entrypoint app.main:app
+}
+finally {
+    Pop-Location
+}
