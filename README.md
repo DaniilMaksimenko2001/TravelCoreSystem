@@ -1,7 +1,5 @@
 # TravelCoreSystem
 ## Сервер
-Перед запуском нужно создать базу данных `TravelCore` в MS SQL Server.
-
 ### Скрипт установки сервера:
 ```powershell
 git clone https://github.com/DaniilMaksimenko2001/TravelCoreSystem.git
