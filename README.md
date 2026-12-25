@@ -42,6 +42,6 @@ fastapi dev --entrypoint app.main:app
 ## Клиент
 В отдельном терминале:
 ```powershell
-cd TravelCoreSystem\client
+cd TravelCoreSystem\client\TravelCoreSystem
 dotnet run
 ```
