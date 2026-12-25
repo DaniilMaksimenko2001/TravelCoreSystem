@@ -4,7 +4,7 @@
 
 ### Первый запуск
 ```powershell
-cd C:\Users\Danii\Documents\Projects\TravelCoreSystem\backend
+cd C:\TravelCoreSystem\backend
 
 # Виртуальное окружение
 python -m venv .venv
@@ -39,6 +39,6 @@ fastapi dev --entrypoint app.main:app
 ## Клиент
 В отдельном терминале:
 ```powershell
-cd C:\Users\Danii\Documents\Projects\TravelCoreSystem\client\TravelCoreClient
+cd C:\TravelCoreSystem\client\TravelCoreClient
 dotnet run
 ```
