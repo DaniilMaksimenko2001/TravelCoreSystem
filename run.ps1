@@ -32,7 +32,7 @@ try {
         Invoke-Python -m pip install -r requirements.txt
         Invoke-Python .\app\utils\create_database.py
         Invoke-Python -c "from fastapi.testclient import TestClient; from app.main import app; c = TestClient(app); c.__enter__(); c.__exit__(None, None, None)"
-        Invoke-Python .\app\utils\add_user.py
+        python .\app\utils\add_user.py
         New-Item -ItemType File -Path $Marker | Out-Null
     }
 
